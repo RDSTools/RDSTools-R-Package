@@ -1,0 +1,24 @@
+Package: RDSTools
+Type: Package
+Title: This is a test version of RDSTools package
+Version: 0.1.0
+Author: RDS tools team
+Maintainer: The package maintainer <knurumov@umich.edu>
+Description: The package provides functionality for carrying out sample size estimation, power calculation, data preprocessing, variance and point estimation functions that help users to work with data from Respondent Driven Sampling studies
+License: GPL-3
+URL: https://github.com/yourusername/RDSTools
+BugReports: https://github.com/yourusername/RDSTools/issues
+Depends: R (>= 4.1.0), leaflet, igraph, RColorBrewer, gridGraphics,
+        Rcpp, htmltools, htmlwidgets, RDS
+Imports: leaflet (>= 2.0.0), igraph (>= 1.2.0), RColorBrewer,
+        gridGraphics, Rcpp (>= 1.0.0), htmltools, htmlwidgets, RDS,
+        magrittr
+Suggests: htmltools, htmlwidgets, testthat (>= 3.0.0), knitr, rmarkdown
+LinkingTo: Rcpp
+Encoding: UTF-8
+LazyData: true
+Roxygen: list(markdown = TRUE)
+RoxygenNote: 7.3.3
+NeedsCompilation: yes
+VignetteBuilder: knitr
+Packaged: 2026-04-28 11:49:07 UTC; kai_kasados

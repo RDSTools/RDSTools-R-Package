@@ -1,0 +1,573 @@
+---
+title: "RDSTools-vignette"
+author: "SL, KN, SY"
+date: "2026-03-10"
+output: html_document
+vignette: >
+  %\VignetteIndexEntry{Your Vignette Title}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8} 
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE,
+  collapse = TRUE,
+  comment = "#>"
+)
+library(RDSTools)
+library(microbenchmark)
+library(ggplot2)
+library(dplyr)
+library(latex2exp)
+```
+
+
+
+# Study Planning -- Seed Sizes, Sample Sizes {#study-planning}
+
+The `RDSsize` function can be used to calculate the accumulated sample size distribution by each wave in a respondent-driven sampling (RDS).
+
+Example
+
+-   Design A
+
+-   s = 10: 10 seeds to initiate the sampling process
+
+-   c = 3: 3 coupons issued to each recruiter
+
+-   maxWave = 9: 9-wave planned field period, which does not include the initial round of recruiting seeds
+
+-   rr = 0.4: 40% recruitment rate constant across the entire field period. The recruitment rate represents the average coupon use, i.e., the ratio of the number of successful recruits brought into the study by their recruiters to the total number of coupons issued to those recruiters
+
+-   bruteMC: If TRUE then use a brute force Monte Carlo approach to obtain empirical data and estimate sample size distribution; If FALSE then compute the theoretical results of sample size distribution using an approximation algorithm.
+
+-   tol = 0.025: Accuracy loss limit control, which is set up for the approximation algorithm when bruteMC=FALSE, with default of 0.025. This argument determines the acceptable level of accuracy loss in the approximate computation of the sample size distribution
+
+```{r}
+A1 <- RDSsize(s=10, c=3, maxWave=9, rr=0.4, bruteMC=FALSE, tol=0.025)
+A2 <- RDSsize(s=10, c=3, maxWave=9, rr=0.4, bruteMC=TRUE)
+```
+
+Compare the execution time of two approaches: compute the theoretical results (A1) vs use a brute force Monte Carlo approach to obtain empirical data (A2). Usually, a brute force Monte Carlo approach is more time-efficient when dealing with high recruitment rates and long field periods.
+
+```{r}
+microbenchmark(
+  A1 = RDSsize(s=10, c=3, maxWave=9, rr=0.4, bruteMC=FALSE, tol=0.025),
+  A2 = RDSsize(s=10, c=3, maxWave=9, rr=0.4, bruteMC=TRUE),
+  times=10
+)
+```
+
+-   Design B
+
+-   s = 10: 10 seeds
+
+-   c = 3: 3 coupons issued to each recruiter
+
+-   maxWave = 3: 3-wave planned field period
+
+-   rr = c(0.3,0.2,0.1): 30%, 20%, 10% recruitment rate at 1st, 2nd, and 3rd recruitment wave, respectively
+
+```{r}
+B <- RDSsize(s=10, c=3, maxWave=3, c(0.3, 0.2, 0.1), bruteMC=FALSE, tol=0.025)
+```
+
+-   **Probability of sampling at least n individuals (including seeds) by each wave**
+
+-   Design A (with theoretical results)
+
+```{r}
+round(nprobw(A1, n=210), 3) # recruit 200 more individuals besides 10 seeds
+```
+
+-   Design A (with empirical results)
+
+```{r}
+round(nprobw(A2, n=210), 3) # recruit 200 more individuals besides 10 seeds
+```
+
+-   **Design B**
+
+```{r}
+round(nprobw(B, n=15), 3) # recruit 5 more individuals besides 10 seeds
+round(nprobw(B, n=50), 3) # recruit 40 more individuals besides 10 seeds
+```
+
+-   Visualization
+
+-   **Extinction and Survival Probability**
+
+-   Extinction probability: describe the likelihood of the recruitment process dying out naturally (not recruiting any new participants) over time
+
+    -   \$Pr(\\tau = w)\$ represents the probability of the recruitment process stopping at the \$w\$th wave
+
+-   Survival probability:
+
+    -   \$Pr(\\tau \> w)\$: the complementary cumulative distribution function of the extinction time \$\\tau\$, where \$w\$ is the wave time. That is, the recruitment process will likely continue recruiting new participants at wave \$w\$ with probability \$Pr(\\tau \> w)\$
+
+    ```{r}
+    #| fig-width: 5
+    #| fig-height: 3
+    #| fig-align: center
+
+    plot_survival_prob <- function(P_tau_list){
+      P_tau <- data.frame(Wave=1:length(P_tau_list), PMF=P_tau_list)
+      P_tau <- P_tau %>% mutate(CDF=cumsum(PMF), CCDF=1-CDF)
+      print(ggplot(P_tau, aes(x=Wave, y=CCDF)) +
+        geom_point() +
+        geom_line(linetype=2) +
+        scale_y_continuous(breaks=seq(0, 1, by=.1), 
+                           limits=c(min(0.9, min(P_tau$CCDF)), 1)) +
+        xlab('Wave, w') +
+        ylab('') +
+        scale_x_continuous(breaks=1:length(P_tau_list), minor_breaks=NULL) +
+        theme_minimal() +
+        theme(panel.grid.minor.y = element_blank(),
+              legend.title = element_blank(),
+              plot.title = element_text(hjust = 0.5)) +
+        ggtitle(TeX('$Pr(\\tau > w)$')))
+    }
+
+    # Design A (with theoretical results) 
+    plot_survival_prob(P_tau_list=A1[[1]])
+
+    # Design A (with empirical results) 
+    plot_survival_prob(P_tau_list=A2[[1]])
+
+    # Design B
+    plot_survival_prob(P_tau_list=B[[1]])
+    ```
+
+    -   **Distribution of the sample size by each wave**
+
+    ```{r}
+    #| fig-width: 7
+    #| fig-height: 5
+    #| fig-align: center
+
+    plot_sample_size <- function(x){
+      info <- data.frame(Wave=as.character(), Zk=as.integer(), 
+                         PMF=as.double(), CCDF=as.double())
+      for (i in 2:length(x)){
+        info <- rbind(info, cbind(Wave=i-1, x[[i]]))
+      }
+      colnames(info) <- c('Wave', 'Size', 'PMF', 'CCDF')
+      info$Wave <- paste("Wave", info$Wave)
+      print(ggplot(info, aes(x=Size, y=CCDF)) +
+        facet_wrap(~Wave, scales="free") +
+        geom_point(size=0.5) +
+        xlab('n') +
+        ylab('') +
+        theme_minimal() +
+        theme(panel.grid.minor.y = element_blank(),
+              legend.title = element_blank(),
+              plot.title = element_text(hjust = 0.5)) +
+        ggtitle(TeX('Pr( Accumulated sample size (including seeds) $\\geq n | k$-th wave)')))
+    }
+
+    # Design A (with theoretical results) 
+    plot_sample_size(A1)
+
+    # Design A (with empirical results)
+    plot_sample_size(A2)
+
+    # Design B 
+    plot_sample_size(B)
+
+    ```
+
+# Data Processing {#data-processing}
+
+The `RDSdata` function is used to process survey data, collected with RDS and prepare it for use with the package estimation and plotting functions. This function can extract the unique ID, redeemed coupon numbers, and issued coupon numbers from the original dataset. After preprocessing, the function returns a data frame with renamed columns (ID, R_CP, T_CP1-n, DEGREE_IMP) and generates several new variables. These include WAVE (recruitment round number, with seeds marked as 0), S_ID (corresponding seed identifier), R_ID (recruiter's ID), SEED (binary indicator for seed status), CP_ISSUED (number of coupons distributed), CP_USED (number of coupons used for recruitment), and DEGREE_IMP (degree values after imputation). The new columns provide information necessary for the estimation, resampling and plotting functions.
+
+For practice purposes, users can utilize RDSToolsToyData which is part of RDSTools and then preprocess it with the `RDSdata` as shown below.
+
+```{r, echo=FALSE,message=FALSE}
+df_new = RDSdata(data = RDSToolsToyData,
+                   unique_id = "ID",
+                   redeemed_coupon = "CouponR",
+                   issued_coupon = c("Coupon1",
+                                     "Coupon2",
+                                     "Coupon3"),
+                   degree = "Degree")
+
+```
+
+View the output data and data types of each column. Note the new columns after the preprocessing.
+
+```{r, echo=FALSE,message=FALSE}
+options(width = 120) 
+```
+
+```{r}
+head(df_new)
+str(df_new)
+```
+
+Make sure that the `unique_id` column does not have missing values. In case of missing data in the `unique_id` column the function returns a warning ans stops the preprocessing.
+
+```{r error=TRUE}
+#Artificially create an NA in the 'ID' column
+df = RDSToolsToyData # Use RDSToolsToyData
+df$ID[1]<-NA
+df_new = RDSdata(data = df,
+                 unique_id = "ID",
+                 redeemed_coupon = "CouponR",
+                 issued_coupon = c("Coupon1",
+                                   "Coupon2",
+                                   "Coupon3"))
+```
+
+If the degree variable contains missing values, the function imputes them using either `hotdeck`,`mean`, or `median` imputation. Users can also specify whether to impute zero values in the degree variable. By default, the function implements the `hotdeck` imputation in both cases, however, users can explicitly control the imputation methods using the following code.
+
+```{r, echo=T}
+df_new = RDSdata(data = RDSToolsToyData,
+                   unique_id = "ID",
+                   redeemed_coupon = "CouponR",
+                   issued_coupon = c("Coupon1",
+                                     "Coupon2",
+                                     "Coupon3"),
+                   zero_degree = "mean", # change the imputation method here 
+                   NA_degree = "mean", # and here (if necessary)
+                   degree = "Degree")
+```
+
+Compare the imputed degree variable (DEGREE_IMP) against the original (Degree)
+
+```{r, echo=T}
+summary(df_new$DEGREE_IMP) 
+```
+
+```{r, echo=T}
+summary(df_new$Degree)
+```
+
+The data from RDS studies have a unique feature of interconnections between seeds and recruits. To better understand how seeds and recruits are related, the code below generates a recruitment tree with ID '13' as the seed and visualizes it.
+
+```{r results='hide',message=FALSE,warning=FALSE}
+library(ggraph)
+library(igraph)
+```
+
+```{r}
+df_new = RDSdata(data = RDSToolsToyData,
+                   unique_id = "ID",
+                   redeemed_coupon = "CouponR",
+                   issued_coupon = c("Coupon1",
+                                     "Coupon2",
+                                     "Coupon3"),
+                   zero_degree = "mean",
+                   NA_degree = "mean",
+                   degree = "Degree")
+df_network<-subset(df_new, S_ID == '13')
+df_network$R_ID <- ifelse(is.na(df_network$R_ID), df_network$S_ID, df_network$R_ID)
+
+graph <- graph_from_edgelist(as.matrix(df_network[,c('R_ID','ID')]),directed = TRUE)
+
+ggraph(graph, layout = "nicely") +
+  geom_edge_link(aes(start_cap = label_rect(node1.name), end_cap = label_rect(node2.name)), 
+                 arrow = arrow(type = "closed", length = unit(2, 'mm')), 
+                 lineend = "butt") +
+  geom_node_point(size = 2) +
+  geom_node_text(aes(label = name), nudge_y = 0.5,vjust = -0.4, hjust = 0.5)
+```
+
+Check each output data against the picture
+
+```{r}
+df_sorted <- df_network[order(df_network$WAVE), ]
+print(df_sorted)
+```
+
+# Estimation {#estimation}
+
+RDSTools has 3 estimation functions: (1) `RDSmean`, (2) `RDStable`, (3) `RDSlm`. Users can control the use of weights, selection of variance estimation (see Sampling Variance section below), as well as the number of resamples if one of the variance estimation resampling approaches is used. Note, before using the estimation functions, users need to make sure to preprocess data using `RDSdata`.
+
+```{r, echo = T}
+rds_data = RDSdata(data = RDSToolsToyData,
+                 unique_id = "ID",
+                 redeemed_coupon = "CouponR",
+                 issued_coupon = c("Coupon1",
+                                   "Coupon2",
+                                   "Coupon3"),
+                 NA_degree = "hotdeck",
+                 degree = "Degree")
+
+```
+
+## a. Means {#means}
+
+The output from the `RDSmean` object contains point estimates point estimates, either means for continuous outcome variables or proportions for categorical outcome variables, along with standard errors and additional information about the analysis. In the examples below, `RDSmean` is used with continuous variable. This basic usage covers weighted and unweighted cases using naive variance estimation as shown in the example below.
+
+```{r, echo=T}
+RDSmean(x = Age, data = rds_data,  var.est = 'naive')
+```
+
+In this example the first argument specifies the target variable followed by the data argument and `var.est` method. The output shows point estimate and associated standard errors, calculated using the delta method. Additional information about the analysis contains the number of observations in the data (`n_Data`), the number of observations used for the analysis (`n_Analysis`), whether the analysis is weighted or unweighted (`Weight`) and the variance estimation method (`SE Method`). In case of missing values in the outcome variable specify na.rm = T. By default the function assumes that the outcome variable does not have missing data. 
+For the weighted analysis, users need to specify weights in the `weight` argument. The example code below utilizes the imputed degree variable. 
+
+```{r, echo=T}
+RDSmean(x = Age, data = rds_data, weight = 'DEGREE_IMP', na.rm = F) 
+```
+
+When using the resampling approaches for `var.est`, please specify the number of resamples with the (`resample.n`) argument. By default, 300 resamples are used when `resample.n` is not specified.
+
+```{r, echo=T}
+RDSmean(x = Age, data = rds_data,   
+               weight = 'DEGREE_IMP', 
+               var.est = 'chain1',
+               resample.n = 1000)
+```
+
+The last part of the output provides information on the number of resamples (`n_Iteration`) specified and the descriptive statistics for the sample sizes obtained in each iteration (`n_Resample`). In addition, the `RDSmean` incorporates RDS-II estimator and Salganik's bootstrap variance estimation method from the RDS package (Salganik, 2006; Volz & Heckathorn, 2008; Handcock et al., 2024). This approach can be implemented by specifying the `weight` argument and setting `var.est` = 'Salganik'.
+
+```{r, echo = T}
+RDSmean(Age, data = rds_data, weight ="DEGREE_IMP", var.est = 'Salganik')
+```
+
+If the `weight` argument is not specified, then the point estimates are calculated using the arithmetic mean instead of the RDS-II estimator.
+Furthermore, the `RDSmean` function can be used in batch estimation. To perform the batch estimation, users need to  select the variables of interest and then use `RDSmean` to estimate mean and SEs across the selected variables.
+```{r, echo=T}
+rds_data$Sex <- as.factor(rds_data$Sex)
+rds_data$Race <- as.factor(rds_data$Race)
+varlist<-c('Race', 'Sex') 
+```
+
+```{r, echo=T}
+RDSmean_chr <- function(v, data, ...) {
+  stopifnot(is.character(v), length(v) == 1)
+  do.call("RDSmean", c(list(x = as.name(v), data = data), list(...)))
+}
+
+tabs <- lapply(varlist, function(v) {
+  out <- capture.output({
+    obj <- RDSmean_chr(v, data = rds_data, na.rm=T) # change the function arguments here 
+  }, type = "output")
+  out <- obj
+  
+  tab <- out$results
+  data.frame(variable = v, level = rownames(tab), tab,
+             row.names = NULL, check.names = FALSE)
+})
+
+out <- do.call(rbind, tabs)%>%
+  mutate(var = paste0(variable, level))%>%
+  select(var,Mean,SE)
+out
+```
+
+
+
+## b. Tables {#tables}
+
+The package enables users to estimate one-way and two-way tables, using either naive or resampling approaches to calculate the standard errors of proportions. For a one-way table, users should specify a factor variable using the `x` argument and provide the dataset. Other arguments are optional. The basic output includes the estimated proportions, their associated standard errors, and additional information about the analysis.
+
+```{r, echo=T}
+rds_data$Sex = as.factor(rds_data$Sex) # make sure to convert to factor variable
+RDStable(x = Sex, data = rds_data)
+```
+
+As in `RDSmean` resampling methods can be specified in the `var.est` argument. Expanded output includes descriptive statistics for the sample sizes obtained in each iteration.
+
+```{r, echo=T}
+RDStable(x = Sex, data = rds_data, var.est = 'chain1', resample.n=100)
+```
+
+For two-way tables, users should specify an additional factor variable using argument `y`. Furthermore, proportions can be calculated based on row totals (`margins = 1`), column totals (`margins = 2`), or cell totals (`margins = 3`).
+
+```{r, echo=T}
+rds_data$Race = as.factor(rds_data$Race)
+RDStable(x = Sex, y = Race, data = rds_data, var.est = 'chain1', resample.n=100, margins = 1) # row totals
+```
+
+In addition to the information similar to the one way table, the output contains n totals based on the specified margins. For batch estimation `RDStable` can be used with the following code. 
+```{r, echo=T}
+RDStable_chr <- function(v, data, ...) {
+  stopifnot(is.character(v), length(v) == 1)
+  do.call("RDStable", c(list(x = as.name(v), data = data), list(...)))
+}
+
+varlist<-c('Race', 'Sex') 
+
+tabs <- lapply(varlist, function(v) {
+  out <- capture.output({
+    obj <- RDStable_chr(v, data = rds_data)
+  }, type = "output")
+  out <- obj
+  
+  tab <- cbind(mean = out$results$prop_table, SE = out$results$se_table)
+  data.frame(variable = v, level = rownames(tab), tab,
+             row.names = NULL, check.names = FALSE)
+})
+
+out <- do.call(rbind, tabs)%>%
+  mutate(var = paste0(variable, level))%>%
+  select(var,mean,SE)
+out # The results should be equal to the output from `RDSmean`. 
+```
+
+
+## c. Linear Regression {#linear-regression}
+
+Users can specify linear regression models using the `RDSlm` function. The required arguments are `data` and `formula`. Optional arguments include `weight`, `var.est`, and `resample.n`. When a continuous variable is used as the dependent variable, the function automatically fits a linear model. Note that only frequency weights are supported.
+
+```{r, echo=T}
+RDSlm(data = rds_data, 
+                     formula = Age~Sex, 
+                     weight = 'inverse_weight',
+                     var.est = 'chain1',
+                     resample.n = 1000)
+```
+
+The function output closely resembles that of the standard `lm` function. However, coefficient standard errors, residual standard errors, degrees of freedom, $R^2$ values, and the F-statistic are reported as averages across the resamples whereas t_values, coefficient p_values and F p_values are calculated from the information given in the output. Additional output is similar to that generated by `RDSmean` and `RDStable`.
+
+## d. Logistic Regression {#logistic-regression}
+
+If users supply a factor variable with 2 levels as the dependent variable, then `RDSlm` will automatically fit a logistic regression model using the link logit function. All other arguments remain the same as those used in the linear model.
+
+```{r, echo=T}
+options(warn = -1) # to supress warnings
+RDSlm(data = rds_data, 
+                     formula = Sex~Age, 
+                     weight = 'inverse_weight', 
+                     var.est = 'chain1', 
+                     resample.n = 100)
+
+```
+
+All statistics, except for the z-values and coefficient p-values, are reported as averages across the resamples. The z-values and coefficient p-values are calculated using information from the output 
+
+# Sampling Variance {#sampling-variance}
+
+Although resampling is incorporated into the estimation functions, users who wish to perform resampling separately can use the `RDSboot` function. After preprocessing, ensure the data includes at least four required variables: `seed_id` (character), `seed` indicator (numeric, binary), `respondent_id` (character), and `recruiter_id` (character). These arguments are essential for the function to run properly. Note that resampling of seeds and recruits conducted with replacement, so the resulting data frame will contain duplicate respondent IDs.
+
+```{r, echo=T}
+#function(respondent_id, seed_id,
+#                     recruiter_id, seed,
+#                     type, resample.n, data.cov)
+```
+
+Overall, when using the `RDSboot` function, users have the option to select one of six resampling methods: (1) `tree_uni1`, (2) `tree_uni2`, (3) `tree_bi1`, (4) `tree_bi2`, (5) `chain1`, (6) `chain2`, The `resample.n` argument controls the number of resampling iterations to be performed. When used on its own, the function returns only the resampled IDs (ID) along with the sequential iteration number for each resample (RESAMPLE.N).
+
+In all resampling methods, versions 1 and 2 differ as version 1 sets the number of seeds in a given resample to be consistent with the number of seeds in the original sample ($s$), while version 2 sets the sample size of a given resample ($n_r$) to be equal to or greater than the original sample ($n_s$).
+
+In the `tree_uni1` method, $s$ seeds are selected using Simple Random Sampling with Replacement (SRSWR) from all seeds. For each selected seed, this method (A) checks its recruit counts, (B) selects SRSWR of the recruits counts from all recruits identified in (A), and (C) for each sampled recruit, this method repeats Steps A and B. (D) Steps A, B, and C continue until reaching the last wave of each chain. An example code is given below.
+
+```{r, echo=T}
+ res_uni1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                    recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                    type='tree_uni1', resample.n=1)
+ res_uni1 = merge(res_uni1, rds_data, by = 'ID')
+ table(res_uni1$SEED)
+```
+
+For `tree_uni1` since all seeds are selected with replacement, the resulting number of seeds will be equal to the number of seeds from the original data, but the number of recruits will vary. To check the resulting number of seeds one can set `resample.n = 1`, run the function and merge the results with the rds_data. The output should contain at least 10 seeds.
+
+In `tree_uni2`, instead of selecting $s$ seeds, the algorithm selects one seed, performs Steps B and C for the selected seed. It compares the size of the resample ($n_r$) and the original sample ($n_s$), and, if $n_r < n_s$, it continues the resampling process by drawing 1 seed, performs Steps B and C and checks $n_r$ against $n_s$. If $n_r < n_s$, the process continues until the sample size of a given resample ($n_r$) is at least equal to the original sample size ($n_s$), i.e., $n_r \ge n_s$.
+
+```{r, echo=T}
+ res_uni2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                    recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                    type='tree_uni2', resample.n=1)
+ res_uni2 = merge(res_uni2, rds_data, by = 'ID')
+ table(res_uni2$SEED)
+```
+
+For each iteration, the resulting data frame will have at least 251 observations, but the number of seeds can be more or less than 10.
+
+`tree_bi1` selects $s$ nodes using SRSWR from anywhere in all recruitment chains as seeds. For each selected node, it (A) checks its connected nodes (i.e., both recruiters and recruits) and their count, (B) from all connected nodes identified in (A), performs SRSWR of the same node count. (C) For each selected node in (B), the method repeats steps A and B, but does not resample already resampled nodes. (D) Steps A, B, and C are repeated until reaching the end point of each chain.
+
+```{r, echo=T}
+ results_bi1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                       recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                       type='tree_bi1', resample.n=1)
+ results_bi1 = merge(results_bi1, rds_data, by = 'ID')
+ table(results_bi1$SEED)
+```
+
+In `tree_bi2`, instead of $s$ nodes, the algorithm selects 1 node using SRSWR from anywhere in all recruitment chains and repeats Steps B, C, and D until $n_r \ge n_s$.
+
+```{r, echo=T}
+ results_bi2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                       recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                       type='tree_bi2', resample.n=1)
+ results_bi2 = merge(results_bi2, rds_data, by = 'ID')
+ table(results_bi2$SEED)
+```
+
+For every iteration `tree_bi2` should output at least 251 observations.
+
+`chain1` selects $s$ seeds using SRSWR from all seeds in the original sample and then, with all nodes in the chains created by each of the resampled seeds are retained.
+
+```{r, echo=T}
+ res_chain1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                      recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                      type='chain1', resample.n=1)
+ res_chain1 = merge(res_chain1, rds_data, by = 'ID')
+ table(res_chain1$SEED)
+```
+
+As in `tree_uni1` the resulting data should have 10 seeds and a varying number of recruits.
+
+With `chain2`, 1 seed is sampled using SRSWR from all seeds in the original sample, and, with all nodes from the chain created by this seed are retained. It then compares $n_r$ against $n_s$, and, if $n_r < n_s$, continues the resampling process by drawing 1 seed and its chains one by one until $n_r \ge n_s$.
+
+```{r, echo=T}
+ ############################################# chain boostrap 2
+ res_chain2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+                      recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
+                      type='chain2', resample.n=1)
+ res_chain2 = merge(res_chain2, rds_data, by = 'ID')
+ table(res_chain2$SEED)
+```
+
+# Visualization
+
+The `RDSTools` package supports visualization of respondents’ networks and the geographic distribution of recruitment waves. Users can generate network plots to examine recruitment chains overall, by some characteristic, as well as geographic maps that display participant locations and the geographic spread of recruitment. These visualizations aid in understanding the geographic reach of RDS studies.
+
+## a. Recruitment Networks {#recruitment-networks}
+
+The `RDSnetgraph` function requires two main inputs: a preprocessed data frame and a character or factor variable. The specified variable determines the coloring of nodes (`color` argument) in the plot, allowing for visual differentiation among different groups in the data. Additionally, users can customize the plot by specifying a title and arguments that control the size of nodes, edges, as well as the legend text and symbols (group names). Note that the function currently supports only variables with fewer than four categories.
+
+```{r, echo =T, fig.width=5, fig.height=4.5}
+RDSnetgraph(rds_data, Sex, title = 'Recruitment Chain by Sex',
+  vertex_size_seed = 12,
+  vertex_size = 8,
+  edge_width = 3,
+  legend_cex = 1.6,
+  legend_pt_cex = 2.5,
+  color = c('red', 'blue')) # controls the group colors
+```
+
+## b. Mapping {#mapping}
+
+When longitude and latitude information is available, users can plot the geographic distribution of recruitment either overall or by specific waves. The `RDSmap` function allows users to explicitly control which recruitment waves (`wave`) are displayed (using a vector), by default all waves are shown. In addition, users can add the legend and define its title. In addition users can customize visual features such as marker size, color, and connection lines.
+
+```{r, echo=T}
+#rds_data_subset = rds_data[which(rds_data$S_ID == 8),] # seed 8 is selected
+#
+#p_wave0 = RDSmap(rds_data2, Latitude, Longitude,
+#              wave = c(0),  seed_color = "red", seed_radius = 3,
+#              recruit_color = "darkred", recruit_radius = 3, line_color = "black",
+#              line_weight = 1, line_type = '5,6', legend = TRUE,
+#              legend_title = "Seed Only") 
+
+#p_wave0_13 = RDSmap(rds_data2, Latitude, Longitude,
+#              wave = c(0:13),  seed_color = "red", seed_radius = 3,
+#              recruit_color = "darkred", recruit_radius = 3, line_color = "black",
+#              line_weight = 1, line_type = '5,6', legend = TRUE,
+#              legend_title = "Seed and Recruits") 
+```
+
+```{r, echo = F, out.width="80%", fig.cap="Geographic spread of recruitment"}
+knitr::include_graphics("RDSmap picture.png")
+```
+
+
+# References
+
+Handcock, M. S., Fellows, I. E., & Gile, K. J. (2024). *RDS: Respondent-Driven Sampling* (R package version 0.9-9). https://CRAN.R-project.org/package=RDS
+
+Salganik, M. J. (2006). Variance estimation, design effects, and sample size calculations for respondent-driven sampling. *Journal of Urban Health*, 83(1), i98-i112.
+
+Volz, E., & Heckathorn, D. D. (2008). Probability based estimation theory for respondent driven sampling. *Journal of Official Statistics*, 24(1), 79-97.
