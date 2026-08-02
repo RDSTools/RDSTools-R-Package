@@ -21,4 +21,4 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 NeedsCompilation: yes
 VignetteBuilder: knitr
-Packaged: 2026-04-28 11:49:07 UTC; kai_kasados
+Packaged: 2026-08-02 16:01:00 UTC; kai_kasados
