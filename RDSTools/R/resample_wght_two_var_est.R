@@ -1,5 +1,5 @@
 ######## RESAMPLE 2 WAY TABLE (6 resample methods)
-resample_wght_two_var_est <- function(x, y, data, weight = NULL, var.est = NULL, resample.n = NULL,
+resample_wght_two_var_est <- function(x, y, data, weight = NULL, var_est = NULL, boot_n = NULL,
                                       margins = NULL){
 
   group_vars <- c(x, y)
@@ -23,32 +23,45 @@ resample_wght_two_var_est <- function(x, y, data, weight = NULL, var.est = NULL,
 
   data2 <- data
   boot.out <- RDSboot(respondent_id = data$ID, seed_id = data$S_ID,
-                      seed = data$SEED, recruiter_id = data$R_ID, type = var.est,
-                      resample.n = resample.n)
+                      seed = data$SEED, recruiter_id = data$R_ID, type = var_est,
+                      boot_n = boot_n)
   boot.out <- merge(data2, boot.out, by = "ID")
-  df_groups <- split(boot.out, boot.out$RESAMPLE.N)
+  df_groups <- split(boot.out, boot.out$BOOT_N)
 
   if (margins == 3){
     proportions_table <- xtabs(new_formula, data = data)/sum(xtabs(new_formula, data = data))
     resamples <- lapply(df_groups, function(group) {
-      xtabs(new_formula, data = group)/sum(xtabs(new_formula, data = group))
+      group <- group[complete.cases(group[, group_vars]), ]
+      tab <- xtabs(new_formula, data = group)
+      s <- sum(tab)
+      if(s == 0) return(NULL)
+      tab / s
     })
   }
   else if (margins == 2){
     proportions_table <- prop.table(xtabs(new_formula, data = data), 2)
     resamples <- lapply(df_groups, function(group) {
-      prop.table(xtabs(new_formula, data = group), 2)
+      group <- group[complete.cases(group[, group_vars]), ]
+      tab <- xtabs(new_formula, data = group)
+      if(sum(tab) == 0) return(NULL)
+      prop.table(tab, 2)
     })
   }
   else if (margins == 1){
     proportions_table <-  prop.table(xtabs(new_formula, data = data), 1)
     resamples <- lapply(df_groups, function(group) {
-      prop.table(xtabs(new_formula, data = group), 1)
+      group <- group[complete.cases(group[, group_vars]), ]
+      tab <- xtabs(new_formula, data = group)
+      if(sum(tab) == 0) return(NULL)
+      prop.table(tab, 1)
     })
   }
   else {
     stop("Invalid margin value; please use 1 for column totals, 2 for row totals, or 3 for cell totals.")
   }
+
+  resamples <- Filter(Negate(is.null), resamples)
+  n_iterations_used <- length(resamples)
 
   resample_se <- matrix(0, nrow = length(variable_one), ncol = length(variable_two))
 
@@ -66,7 +79,7 @@ resample_wght_two_var_est <- function(x, y, data, weight = NULL, var.est = NULL,
   resample_se <- round(resample_se, 3)
   proportions <- round(proportions, 3)
   resample_est <- do.call(rbind, resamples)
-  n.samples <- as.data.frame(table(boot.out$RESAMPLE.N))
+  n.samples <- as.data.frame(table(boot.out$BOOT_N))
   summary_output <- resamples_summary_out(n.samples)
 
   weight_status <- if(is.null(weight)) "Not weighted" else "Weighted"
@@ -75,7 +88,7 @@ resample_wght_two_var_est <- function(x, y, data, weight = NULL, var.est = NULL,
 
   additional_info <- data.frame(
     Metric = c("SE Method", "Weight", "n_original", "n_analysis", "n_iterations", "margins"),
-    Value = c(var.est, weight_status, n_original, n_analysis, resample.n, margins)
+    Value = c(var_est, weight_status, n_original, n_analysis, n_iterations_used, margins)
   )
 
   n_by_group <- as.data.frame(table(data[[group_vars[1]]], data[[group_vars[2]]]))
@@ -107,5 +120,5 @@ resample_wght_two_var_est <- function(x, y, data, weight = NULL, var.est = NULL,
 #                    degree = "Degree")
 
 #fit = resample_wght_two_var_est("Sex", "Race", data = rds_data, weight = 'DEGREE_IMP',
-#                                      var.est = 'chain1', resample.n = 100, margins = 1)
+#                                      var_est = 'chain1', boot_n = 100, margins = 1)
 #fit$prop_table

@@ -1,6 +1,6 @@
 #######################################################################
 ###### RESAMPLE 1 WAY TABLE (6 resample methods)
-resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, resample.n = NULL){
+resample_wght_one_var_est <- function(x, data, weight = NULL, var_est = NULL, boot_n = NULL){
 
   formula <- as.formula(paste("~", x))
   group_vars <- x
@@ -19,14 +19,20 @@ resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, re
 
   data2 <- data
   boot.out <- RDSboot(respondent_id = data$ID, seed_id = data$S_ID,
-                      seed = data$SEED, recruiter_id = data$R_ID, type = var.est,
-                      resample.n = resample.n)
+                      seed = data$SEED, recruiter_id = data$R_ID, type = var_est,
+                      boot_n = boot_n)
   boot.out <- merge(data2, boot.out, by = "ID")
-  df_groups <- split(boot.out, boot.out$RESAMPLE.N)
+  df_groups <- split(boot.out, boot.out$BOOT_N)
 
   resamples <- lapply(df_groups, function(group) {
-    xtabs(new_formula, data = group)/sum(xtabs(new_formula, data = group))
+    group <- group[complete.cases(group[, group_vars]), ]
+    tab <- xtabs(new_formula, data = group)
+    s <- sum(tab)
+    if(s == 0) return(NULL)
+    tab / s
   })
+  resamples <- Filter(Negate(is.null), resamples)
+  n_iterations_used <- length(resamples)
 
   resample_se <- matrix(0, nrow = length(variable_one))
 
@@ -41,7 +47,7 @@ resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, re
   resample_se <- round(t(resample_se), 3)
   proportions <- as.matrix(round(t(proportions), 3))
   resample_est <- do.call(rbind, resamples)
-  n.samples <- as.data.frame(table(boot.out$RESAMPLE.N))
+  n.samples <- as.data.frame(table(boot.out$BOOT_N))
   summary_output <- resamples_summary_out(n.samples)
 
   weight_status <- if(is.null(weight)) "Not weighted" else "Weighted"
@@ -52,7 +58,7 @@ resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, re
   # Create additional_info data frame
   additional_info <- data.frame(
     Metric = c("SE Method", "Weight", "n_original", "n_analysis", "n_iterations"),
-    Value = c(var.est, weight_status, n_original, n_analysis, resample.n)
+    Value = c(var_est, weight_status, n_original, n_analysis, n_iterations_used)
   )
 
   # Create n_by_group data frame
@@ -79,7 +85,6 @@ resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, re
 
 
 
-
 #library(RDSTools)
 #rds_data <- RDSdata(data = RDSToolsToyData,
 #                    unique_id = "ID",
@@ -89,4 +94,4 @@ resample_wght_one_var_est <- function(x, data, weight = NULL, var.est = NULL, re
 #                                      "Coupon3"),
 #                    degree = "Degree")
 
-#fit = resample_wght_one_var_est(x = "Sex", data = rds_data, weight = 'DEGREE_IMP', var.est = 'chain1', resample.n = 100)
+#fit = resample_wght_one_var_est(x = "Sex", data = rds_data, weight = 'DEGREE_IMP', var_est = 'chain1', boot_n = 100)

@@ -33,6 +33,7 @@ naive_wght_two_var_est <- function(x, y, data, weight = NULL, margins = NULL){
   for(i in seq_along(rows)){
     for(j in seq_along(cols)){
       indic <- (data[[row_var]]==rows[i]) & (data[[col_var]]==cols[j])
+      indic[is.na(indic)] <- FALSE
       if (margins == 3){
         denom = sum(w)
         p <- sum(w[indic])/denom

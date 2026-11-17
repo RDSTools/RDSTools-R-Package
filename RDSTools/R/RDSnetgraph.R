@@ -1,24 +1,27 @@
 #' Visualization of Recruitment Chains/Networks in Respondent Driven Sampling (RDS) Sample Data
 #'
 #' @description
-#' This function creates a network graph visualization of RDS recruitment
-#' chains, displaying seeds and recruits as nodes connected by edges. Nodes are
-#' colored by a categorical variable to visualize group patterns within the
-#' recruitment network.
+#' This function visualizes  recruitment networks through graphs showing
+#' recruitment chains, starting from seeds to subsequent recruits with nodes connected by edges. Nodes are
+#' colored by a categorical variable to visualize group patterns within and across the
+#' recruitment chains. The underlying function relies on the igraph package.
 #'
 #' @usage
 #' RDSnetgraph(
 #'    data,
-#'    variable,
+#'    variable = NULL,
 #'    title = NULL,
 #'    vertex_size_seed = 8,
 #'    vertex_size = 5,
 #'    edge_width = 2,
 #'    legend_cex = 1.3,
 #'    legend_pt_cex = 2,
-#'    x.intersp = 0.8,
-#'    y.intersp = 0.8,
-#'    КВcolors = NULL
+#'    x_intersp = 0.8,
+#'    y_intersp = 0.8,
+#'    colors = NULL,
+#'    vertex.color = "black",
+#'    edge.color = "black",
+#'    vertex.frame.color = "black"
 #'    )
 #'
 #' @param data Data frame; The output from RDSdata
@@ -35,16 +38,15 @@
 #'   plot. The default is 2.
 #' @param legend_cex Numeric scalar; Legend text size. The default is 1.3.
 #' @param legend_pt_cex Numeric scalar; Legend symbol size. The default is 2.
-#' @param x.intersp Numeric scalar; Horizontal spacing between legend symbols
+#' @param x_intersp Numeric scalar; Horizontal spacing between legend symbols
 #'   and their labels, as well as between symbols. The default is 0.8.
-#' @param y.intersp Numeric scalar; Vertical spacing between legend rows. The
+#' @param y_intersp Numeric scalar; Vertical spacing between legend rows. The
 #'   default is 0.8.
 #' @param color Character vector; Group colors. If not specified, then,
 #'   depending on the number of groups, default colors are selected.
 #'
 #' @return An igraph plot object visualizing the recruitment network where
-#'   nodes represent participants (colored by the specified variable), with
-#'   larger nodes indicating seeds, smaller nodes indicating recruits, and
+#'   nodes represent participants and
 #'   edges showing recruitment connections.
 #'
 #' @examples
@@ -60,7 +62,7 @@
 #'                                       "Coupon3"),
 #'                     degree = "Degree")
 #'
-#' # Construct a netgraph by group using data preprocessed by RDSdata
+#' # Construct a recruitment network graph by group using data preprocessed by RDSdata
 #' out <- RDSnetgraph(rds_data,
 #'                    Sex,
 #'                    title = 'Recruitment Chain by Sex',
@@ -69,82 +71,166 @@
 #'                    edge_width = 2,
 #'                    legend_cex = 1.3,
 #'                    legend_pt_cex = 2,
-#'                    x.intersp = 0.8,
-#'                    y.intersp = 0.8,
+#'                    x_intersp = 0.8,
+#'                    y_intersp = 0.8,
 #'                    colors = c('Red', 'Blue'))
 #' out
 #' }
 #' @export
 
 
-RDSnetgraph <- function (
-   data,
-   variable,
-   title = NULL,
-   vertex_size_seed = 8,
-   vertex_size = 5,
-   edge_width = 2,
-   legend_cex = 1.3,
-   legend_pt_cex = 2,
-   x.intersp = 0.8,
-   y.intersp = 0.8,
-   colors = NULL
+
+RDSnetgraph <- function(
+    data,
+    variable = NULL,
+    title = NULL,
+    vertex_size_seed = 8,
+    vertex_size = 5,
+    edge_width = 2,
+    legend_cex = 1.3,
+    legend_pt_cex = 2,
+    x_intersp = 0.8,
+    y_intersp = 0.8,
+    colors = NULL,
+    vertex.color = "black",
+    edge.color = "black",
+    vertex.frame.color = "black"
 ) {
+
   variable <- deparse(substitute(variable))
-  plot_df <- data[,c('R_ID', 'ID', 'ID', 'SEED', variable)]
-  colnames(plot_df) <- c('from', 'to', 'id', 'seed', 'factor')
 
-  na_count <- sum(is.na(plot_df$factor))
-  levels <- plot_df$factor[!is.na(plot_df$factor)] |> unique() |> na.omit() |> sort()
+  if (variable == 'NULL') {
 
-  if (is.null(colors)) {
-    color_mapping <- brewer.pal(max(3, length(levels)+1), "Set1")[1:length(levels)]
-  } else {
-    if (length(colors) != length(levels)) {
-      stop(paste0('Number of colors (', length(colors),
-                  ') must equal number of factor levels (', length(levels),
-                  '). Factor levels are: ', paste(levels, collapse = ', ')))
-    }
-    color_mapping <- colors
-  }
+    plot_df <- data[, c("R_ID", "ID", "ID", "SEED")]
+    colnames(plot_df) <- c("from", "to", "id", "seed")
 
-  if (length(levels) > 4) {
-    stop('RDSplot does not accept factor variables with more than 4 categories')
-  } else {
     opar <- par(family = "serif")
+    on.exit(par(opar), add = TRUE)
 
     edges <- plot_df[, c("from", "to")]
     edges <- na.omit(edges)
-    vertices <- plot_df[, c("id", "seed", "factor")]
+    vertices <- plot_df[, c("id", "seed")]
 
-    p <- graph_from_data_frame(d = edges, vertices = vertices, directed = FALSE) %>%
-      plot(
-        ., main = title,
-        vertex.label = NA,
-        vertex.size = ifelse(V(.)$seed == 1, vertex_size_seed, vertex_size),
-        vertex.color = factor(
-          V(.)$factor,
-          levels = levels,
-          labels = color_mapping
-        ) |> as.character(),
-        edge.color = "black",
-        edge.width = edge_width
-      )
-    legend(
-      x = -1.2, y = -0.7,
-      xjust = 0.5, yjust = 0.5,
-      legend = if(length(levels) == 1) c("Seed", "Not seed") else levels,
-      pch = 21,
-      col = "black",
-      pt.bg = color_mapping,
-      pt.cex = legend_pt_cex,
-      cex = legend_cex,
-      bty = "n",
-      ncol = 1,
-      x.intersp = x.intersp,
-      y.intersp = y.intersp
+    p <- graph_from_data_frame(
+      d = edges,
+      vertices = vertices,
+      directed = FALSE
     )
-    return(p)
+
+    vertex_sizes <- ifelse(
+      vertex_attr(p, "seed") == 1,
+      vertex_size_seed,
+      vertex_size
+    )
+
+    p %>%
+      plot(
+        .,
+      main = title,
+      vertex.label = NA,
+      vertex.size = vertex_sizes,
+      vertex.color = vertex.color,
+      vertex.frame.color = vertex.frame.color,
+      edge.color = edge.color,
+      edge.width = edge_width
+    )
+
+    return(NULL)
+
+  } else {
+
+    plot_df <- data[, c("R_ID", "ID", "ID", "SEED", variable)]
+    colnames(plot_df) <- c("from", "to", "id", "seed", "factor")
+
+    na_count <- sum(is.na(plot_df$factor))
+
+    levels <- plot_df$factor[!is.na(plot_df$factor)] |>
+      unique() |>
+      na.omit() |>
+      sort()
+
+    if (is.null(colors)) {
+      color_mapping <- brewer.pal(
+        max(3, length(levels) + 1),
+        "Set1"
+      )[1:length(levels)]
+    } else {
+      if (length(colors) != length(levels)) {
+        stop(
+          paste0(
+            "Number of colors (", length(colors),
+            ") must equal number of factor levels (",
+            length(levels), "). Factor levels are: ",
+            paste(levels, collapse = ", ")
+          )
+        )
+      }
+
+      color_mapping <- colors
+    }
+
+    if (length(levels) > 4) {
+      stop(
+        "RDSplot does not accept factor variables ",
+        "with more than 4 categories"
+      )
+    } else {
+
+      opar <- par(family = "serif")
+      on.exit(par(opar), add = TRUE)
+
+      edges <- plot_df[, c("from", "to")]
+      edges <- na.omit(edges)
+      vertices <- plot_df[, c("id", "seed", "factor")]
+
+      # Original V(.) branch retained
+      p <- graph_from_data_frame(
+        d = edges,
+        vertices = vertices,
+        directed = FALSE
+      ) %>%
+        plot(
+          .,
+          main = title,
+          vertex.label = NA,
+          vertex.size = ifelse(
+            V(.)$seed == 1,
+            vertex_size_seed,
+            vertex_size
+          ),
+          vertex.color = factor(
+            V(.)$factor,
+            levels = levels,
+            labels = color_mapping
+          ) |>
+            as.character(),
+          edge.color = edge.color,
+          edge.width = edge_width
+        )
+
+      legend(
+        x = -1.2,
+        y = -0.7,
+        xjust = 0.5,
+        yjust = 0.5,
+        legend = if (length(levels) == 1) {
+          c("Seed", "Not seed")
+        } else {
+          levels
+        },
+        pch = 21,
+        col = vertex.frame.color,
+        pt.bg = color_mapping,
+        pt.cex = legend_pt_cex,
+        cex = legend_cex,
+        bty = "n",
+        ncol = 1,
+        x.intersp = x_intersp,
+        y.intersp = y_intersp
+      )
+
+      return(p)
+    }
   }
 }
 

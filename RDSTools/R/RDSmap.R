@@ -1,4 +1,4 @@
-#' Mapping Respondents in Respondent Driven Sampling (RDS) Sample Data Overlaying with Recruitment Chains
+#' Mapping Respondent Locations in Respondent Driven Sampling (RDS) Sample Data Overlaying with Recruitment Chains
 #'
 #' @description
 #' This function creates an interactive Leaflet map that displays RDS
@@ -11,9 +11,9 @@
 #'     lat,
 #'     long,
 #'     wave = NULL,
-#'     seed_color = "blue",
+#'     seed_color = "navy",
 #'     seed_radius = 3,
-#'     recruit_color = "red",
+#'     recruit_color = "darkorange",
 #'     recruit_radius = 3,
 #'     line_color = "black",
 #'     line_weight = 1,
@@ -31,11 +31,11 @@
 #' @param n.seeds Numeric scalar; The number of seeds to display. The default
 #'   is all seeds.
 #' @param seed_color Character; Color of seed circle markers. The default is
-#'   red.
+#'   navy.
 #' @param seed_radius Numeric scalar; Size of seed circle markers. The default
 #'   is 5.
 #' @param recruit_color Character; Color of recruit circle markers. The default
-#'   is darkred.
+#'   is darkorange.
 #' @param recruit_radius Numeric scalar; Size of recruit circle markers. The
 #'   default is 3.
 #' @param line_color Character; Color of edges (i.e., lines connecting seeds
@@ -68,18 +68,19 @@
 #'               Latitude,
 #'               Longitude,
 #'               wave = c(1:3),
-#'               seed_color = "red",
+#'               seed_color = "navy",
 #'               seed_radius = 3,
-#'               recruit_color = "darkred",
+#'               recruit_color = "darkorange",
 #'               recruit_radius = 3,
 #'               line_color = "black",
 #'               line_weight = 1,
 #'               line_type = '5,6',
-#'               egend = TRUE,
+#'               legend = TRUE,
 #'               legend_title = "New Name")
 #' out
 #' }
 #' @export
+
 
 
 RDSmap <- function(
@@ -87,9 +88,9 @@ RDSmap <- function(
     lat,
     long,
     wave = NULL,
-    seed_color = "blue",
+    seed_color = "navy",
     seed_radius = 3,
-    recruit_color = "red",
+    recruit_color = "darkorange",
     recruit_radius = 3,
     line_color = "black",
     line_weight = 1,

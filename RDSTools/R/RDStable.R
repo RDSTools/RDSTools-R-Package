@@ -1,4 +1,4 @@
-#' Estimating One and Two-Way Tables with Respondent Driven Sampling (RDS) Sample Data
+#' Estimating One and Two-Way Contingency Tables with Respondent Driven Sampling (RDS) Sample Data
 #'
 #' @description
 #' This function constructs a 1-way table by specifying a categorical variable
@@ -12,8 +12,8 @@
 #'    y = NULL,
 #'    data,
 #'    weight = NULL,
-#'    var.est = NULL,
-#'    resample.n = NULL,
+#'    var_est = NULL,
+#'    boot_n = NULL,
 #'    margins = NULL
 #'   )
 #'
@@ -25,57 +25,35 @@
 #' @param weight Numeric vector; Name for user specified weight variable for a
 #'   weighted analysis. When set to NULL, the function performs an unweighted
 #'   analysis.
-#' @param var.est Character string; Variance estimation method. Options include ‘naive’ that
-#'    depends on the delta method and one of the six bootstrap types:
-#'    ‘chain1’, ‘chain2’, ‘tree_uni1', ‘tree_uni2’, ‘tree_bi1’, and ‘tree_bi2’.
-#'    When var.est is NULL, ‘naive’ is the default.
-#' @param resample.n Numeric scalar; Specifies the number of resample iterations. If not specified
-#'    and the var.est is one the six bootstrap types, the default number is 300.
-#'    Note that resample.n is NULL when the variance estimation is not specified.
+#' @param var_est Character string; Variance estimation method. Options include ‘naive’ that
+#'   depends on the delta method and one of the three bootstrap types:
+#'   ‘tree_uni', ‘tree_bi’, and ‘chain’.
+#'   When var_est is NULL, the function uses ‘naive’ as the default.
+#' @param boot_n Numeric scalar; Specifies the number of bootstrap resamples. If not specified
+#'   and the var_est is one the bootstrap types, the default number is 300.
+#'   Note that boot_n is inapplicable when var_est not specified.
 #' @param margins Numeric scalar; Required for 2-way table to calculate
-#'   proportions based on (1) row totals, (2) column totals, (3) cell totals.
-#'   By default cell totals are specified.
+#'   proportions based on (1) row totals (i.e., row percent), (2) column totals, (3) cell totals.
+#'   When margins is NULL, the function uses 3 (i.e., cell percent).
 #'
 #'@details
-#'   In all bootstrap methods, versions 1 and 2 differ as version 1 sets the
-#'   number of seeds in a given resample to be consistent with the number of
-#'   seeds in the original sample (\eqn{s}), while version 2 sets the sample
-#'   size of a given resample (\eqn{n_r}) to be equal to or greater than the
-#'   original sample (\eqn{n_s}).
-#'
-#'   In the ‘tree_uni1’ method, \eqn{s} seeds are selected using Simple Random
+#'   In the ‘tree_uni’ method, \eqn{s} seeds are selected using Simple Random
 #'   Sampling with Replacement (SRSWR) from all seeds. For each selected seed,
 #'   this method (A) checks its recruit counts, (B) selects SRSWR of the
-#'   recruits counts from all recruits identified in (A), and (C) for each
-#'   sampled recruit, this method repeats Steps A and B. (D) Steps A, B, and C
-#'   continue until reaching the last wave of each chain. In ‘tree_uni2’, instead
-#'   of selecting \eqn{s} seeds, it selects one seed, performs Steps B and C
-#'   for the selected seed. It compares the size of the resample (\eqn{n_r})
-#'   and the original sample (\eqn{n_s}), and, if \eqn{n_r < n_s}, it continues
-#'   the resampling process by drawing 1 seed, performs Steps B and C and
-#'   checks \eqn{n_r} against \eqn{n_s}. If \eqn{n_r < n_s}, the process
-#'   continues until the sample size of a given resample (\eqn{n_r}) is at
-#'   least equal to the original sample size (\eqn{n_s}), i.e.,
-#'   \eqn{n_r \ge n_s}.
+#'   recruits counts from all recruits identified in Step A, and
+#'   (C) this method repeats Steps A and B for each sampled recruit in Step B. (D) Steps A, B, and C
+#'   continue until reaching the last wave of each chain.
 #'
-#'   ‘tree_bi1’ selects \eqn{s} nodes using SRSWR from anywhere in all
+#'   ‘tree_bi’ selects \eqn{s} nodes using SRSWR from anywhere in all
 #'   recruitment chains as seeds. For each selected node, it (A) checks its
-#'   connected nodes (i.e., both recruiters and recruits) and their count,
-#'   (B) from all connected nodes identified in (A), performs SRSWR of the
-#'   same node count. (C) For each selected node in (B), the method repeats
-#'   steps A and B, but does not resample already resampled nodes. (D) Steps
-#'   A, B, and C are repeated until reaching the end point of each chain. In
-#'   ‘tree_bi2’, instead of \eqn{s} nodes, it selects 1 node using SRSWR from
-#'   anywhere in all recruitment chains and repeats Steps B, C, and D until
-#'   \eqn{n_r \ge n_s}.
+#'   connected nodes (i.e., both recruiters and recruits) and their count, (B) selects SRSWR of the
+#'   same node count from all connected nodes identified in Step A, and (C) the method repeats
+#'   Steps A and B for each selected node in Step B, but does not resample already resampled nodes.
+#'   (D) Steps A, B, and C are repeated until reaching the end point of each chain (i.e., either the seed or the recruits of the last wave).
 #'
-#'   ‘chain1’ selects \eqn{s} seeds using SRSWR from all seeds in the original
-#'   sample and then, with all nodes in the chains created by each of the
-#'   resampled seeds are retained. With ‘chain2’, 1 seed is sampled using SRSWR
-#'   from all seeds in the original sample, and, with all nodes from the chain
-#'   created by this seed are retained. It then compares \eqn{n_r} against
-#'   \eqn{n_s}, and, if \eqn{n_r < n_s}, continues the resampling process by
-#'   drawing 1 seed and its chains one by one until \eqn{n_r \ge n_s}.
+#'   ‘chain’ selects \eqn{s} seeds using SRSWR from all seeds in the original
+#'   sample, and then retains all nodes in the chains created by each of the
+#'   resampled seeds.
 #'
 #' @return A list with the following components:
 #' \describe{
@@ -94,12 +72,12 @@
 #'   \item{additional_info}{
 #'     A data frame summarizing model estimation settings, including:
 #'     \itemize{
-#'       \item \code{var.est}: variance estimation method
+#'       \item \code{var_est}: variance estimation method
 #'       \item \code{weighted}: indicator of whether weighted analysis was used
-#'       \item \code{n_Data}: total number of observations in the input data
-#'       \item \code{n_Analysis}: number of observations used in the analysis
-#'       \item \code{n_Iteration}: number of resampling iterations
-#'         (only present when \code{var.est} is not \code{'naive'})
+#'       \item \code{Data_n}: total number of observations in the input data
+#'       \item \code{Analysis_n}: number of observations used in the analysis
+#'       \item \code{Iteration_n}: number of resampling iterations
+#'         (only present when \code{var_est} is not \code{'naive'})
 #'     }
 #'   }
 #'
@@ -110,13 +88,13 @@
 #'   \item{resample_summary}{
 #'     A data frame providing descriptive summaries of resampling-based
 #'     estimates. This component is returned only when
-#'     \code{var.est} is not \code{'naive'}.
+#'     \code{var_est} is not \code{'naive'}.
 #'   }
 #'
 #'   \item{resample_estimates}{
 #'     A data frame containing proportions computed for each
 #'     resampling iteration. This component is returned only when
-#'     \code{var.est} is not \code{'naive'}.
+#'     \code{var_est} is not \code{'naive'}.
 #'   }
 #' }
 #'
@@ -136,9 +114,9 @@
 #' # Calculate RDStable using data preprocessed by RDSData
 #' out <- RDStable(x = Sex,
 #'                 data = data,
-#'                 weight = 'DEGREE',
-#'                 var.est = 'resample_chain1',
-#'                 resample.n = 100)
+#'                 weight = 'DEGREE_IMP',
+#'                 var_est = 'chain',
+#'                 boot_n = 100)
 #' out
 #' }
 #' @export
@@ -151,39 +129,40 @@ RDStable <- function(
    y = NULL,
    data,
    weight = NULL,
-   var.est = NULL,
-   resample.n = NULL,
+   var_est = NULL,
+   boot_n = NULL,
    margins = NULL) {
 
   # Convert x and y to strings
   x_name <- deparse(substitute(x))
   y_name <- if (!missing(y)) deparse(substitute(y)) else NULL
 
-  resample_methods <- c("chain1", "chain2", "tree_uni1",
-                        "tree_uni2", "tree_bi1", "tree_bi2")
+ # resample_methods <- c("chain1", "chain2", "tree_uni1",
+  #                      "tree_uni2", "tree_bi1", "tree_bi2")
+  resample_methods <- c("chain", "tree_uni", "tree_bi")
 
-  if (!is.null(resample.n) && !any(var.est %in% resample_methods)) {
-    stop("resample.n argument should only be applied when var.est is a bootstrap method.")
+  if (!is.null(boot_n) && !any(var_est %in% resample_methods)) {
+    stop("boot_n argument should only be applied when var_est is a bootstrap method.")
   }
 
-  if (is.null(resample.n) && any(var.est %in% resample_methods)) {
-    resample.n <- 300
+  if (is.null(boot_n) && any(var_est %in% resample_methods)) {
+    boot_n <- 300
   }
 
   if (missing(y)) {
     if (is.null(weight)) {
-      if (var.est == "naive" || is.null(var.est)) {
+      if (var_est == "naive" || is.null(var_est)) {
         return(naive_unw_one_var_est(x = x_name, data = data))
-      } else if (!is.null(var.est) && any(var.est %in% resample_methods)) {
+      } else if (!is.null(var_est) && any(var_est %in% resample_methods)) {
         return(resample_wght_one_var_est(x = x_name, data = data, weight = NULL,
-                                         var.est = var.est, resample.n = resample.n))
+                                         var_est = var_est, boot_n = boot_n))
       }
     } else {
-      if (var.est == "naive" || is.null(var.est)) {
+      if (var_est == "naive" || is.null(var_est)) {
         return(naive_wght_one_var_est(x = x_name, data = data, weight = weight))
-      } else if (!is.null(var.est) && any(var.est %in% resample_methods)) {
+      } else if (!is.null(var_est) && any(var_est %in% resample_methods)) {
         return(resample_wght_one_var_est(x = x_name, data = data, weight = weight,
-                                         var.est = var.est, resample.n = resample.n))
+                                         var_est = var_est, boot_n = boot_n))
       }
     }
   } else {
@@ -192,22 +171,22 @@ RDStable <- function(
     }
 
     if (is.null(weight)) {
-      if (var.est == "naive" || is.null(var.est)) {
+      if (var_est == "naive" || is.null(var_est)) {
         return(naive_unw_two_var_est(x = x_name, y = y_name,
                                      data = data, margins = margins))
-      } else if (!is.null(var.est) && any(var.est %in% resample_methods)) {
+      } else if (!is.null(var_est) && any(var_est %in% resample_methods)) {
         return(resample_wght_two_var_est(x = x_name, y = y_name,
                                          data = data, weight = NULL,
-                                         var.est = var.est, resample.n = resample.n, margins = margins))
+                                         var_est = var_est, boot_n = boot_n, margins = margins))
       }
     } else {
-      if (var.est == "naive" || is.null(var.est)) {
+      if (var_est == "naive" || is.null(var_est)) {
         return(naive_wght_two_var_est(x = x_name, y = y_name,
                                       data = data, weight = weight, margins = margins))
-      } else if (!is.null(var.est) && any(var.est %in% resample_methods)) {
+      } else if (!is.null(var_est) && any(var_est %in% resample_methods)) {
         return(resample_wght_two_var_est(x = x_name, y = y_name,
                                          data = data, weight = weight,
-                                         var.est = var.est, resample.n = resample.n, margins = margins))
+                                         var_est = var_est, boot_n = boot_n, margins = margins))
       }
     }
   }

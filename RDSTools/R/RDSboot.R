@@ -11,7 +11,7 @@
 #'    seed,
 #'    recruiter_id,
 #'    type,
-#'    resample.n
+#'    boot_n
 #'    )
 #'
 #' @param respondent_id Vector (character or numeric); A variable indicating
@@ -21,56 +21,34 @@
 #'   respondent is seed or not
 #' @param recruiter_id Vector (character or numeric); A variable indicating
 #'   recruiter ID
-#' @param type Character; One of the six types of bootstrap methods: (1)
-#'   ‘tree_uni1’, (2) ‘tree_uni2’, (3) ‘tree_bi1’, (4) ‘tree_bi2’, (5) ‘chain1’, (6)
-#'   ‘chain2’.
-#' @param resample.n Scalar; A specified number of resamples
+#' @param type Character; One of the three types of bootstrap methods: (1)
+#'   ‘tree_uni’, (2) ‘tree_bi’, (3) ‘chain’
 #'
-#' @details
-#' In all bootstrap methods, versions 1 and 2 differ as version 1 sets the
-#' number of seeds in a given resample to be consistent with the number of
-#' seeds in the original sample (\eqn{s}), while version 2 sets the sample
-#' size of a given resample (\eqn{n_r}) to be equal to or greater than the
-#' original sample (\eqn{n_s}).
+#' @param boot_n Scalar; A specified number of bootstrap resamples
 #'
-#' In the ‘tree_uni1’ method, \eqn{s} seeds are selected using Simple Random
-#' Sampling with Replacement (SRSWR) from all seeds. For each selected seed,
-#' this method (A) checks its recruit counts, (B) selects SRSWR of the
-#' recruits counts from all recruits identified in (A), and (C) for each
-#' sampled recruit, this method repeats Steps A and B. (D) Steps A, B, and C
-#' continue until reaching the last wave of each chain. In ‘tree_uni2’, instead
-#' of selecting \eqn{s} seeds, it selects one seed, performs Steps B and C
-#' for the selected seed. It compares the size of the resample (\eqn{n_r})
-#' and the original sample (\eqn{n_s}), and, if \eqn{n_r < n_s}, it continues
-#' the resampling process by drawing 1 seed, performs Steps B and C and
-#' checks \eqn{n_r} against \eqn{n_s}. If \eqn{n_r < n_s}, the process
-#' continues until the sample size of a given resample (\eqn{n_r}) is at
-#' least equal to the original sample size (\eqn{n_s}), i.e.,
-#' \eqn{n_r \ge n_s}.
+#'@details
+#'   In the ‘tree_uni’ method, \eqn{s} seeds are selected using Simple Random
+#'   Sampling with Replacement (SRSWR) from all seeds. For each selected seed,
+#'   this method (A) checks its recruit counts, (B) selects SRSWR of the
+#'   recruits counts from all recruits identified in Step A, and
+#'   (C) this method repeats Steps A and B for each sampled recruit in Step B. (D) Steps A, B, and C
+#'   continue until reaching the last wave of each chain.
 #'
-#' ‘tree_bi1’ selects \eqn{s} nodes using SRSWR from anywhere in all
-#' recruitment chains as seeds. For each selected node, it (A) checks its
-#' connected nodes (i.e., both recruiters and recruits) and their count,
-#' (B) from all connected nodes identified in (A), performs SRSWR of the
-#' same node count. (C) For each selected node in (B), the method repeats
-#' steps A and B, but does not resample already resampled nodes. (D) Steps
-#' A, B, and C are repeated until reaching the end point of each chain. In
-#' ‘tree_bi2’, instead of \eqn{s} nodes, it selects 1 node using SRSWR from
-#' anywhere in all recruitment chains and repeats Steps B, C, and D until
-#' \eqn{n_r \ge n_s}.
+#'   ‘tree_bi’ selects \eqn{s} nodes using SRSWR from anywhere in all
+#'   recruitment chains as seeds. For each selected node, it (A) checks its
+#'   connected nodes (i.e., both recruiters and recruits) and their count, (B) selects SRSWR of the
+#'   same node count from all connected nodes identified in Step A, and (C) the method repeats
+#'   Steps A and B for each selected node in Step B, but does not resample already resampled nodes.
+#'   (D) Steps A, B, and C are repeated until reaching the end point of each chain (i.e., either the seed or the recruits of the last wave).
 #'
-#' ‘chain1’ selects \eqn{s} seeds using SRSWR from all seeds in the original
-#' sample and then, with all nodes in the chains created by each of the
-#' resampled seeds are retained. With ‘chain2’, 1 seed is sampled using SRSWR
-#' from all seeds in the original sample, and, with all nodes from the chain
-#' created by this seed are retained. It then compares \eqn{n_r} against
-#' \eqn{n_s}, and, if \eqn{n_r < n_s}, continues the resampling process by
-#' drawing 1 seed and its chains one by one until \eqn{n_r \ge n_s}.
+#'   ‘chain’ selects \eqn{s} seeds using SRSWR from all seeds in the original
+#'   sample, and then retains all nodes in the chains created by each of the
+#'   resampled seeds.
 #'
 #'@return A data frame consisting of the following elements:
 #'\describe{
 #'   \item{ID}{Character vector; A variable indicating respondent ID}
-#'   \item{RESAMPLE.N}{Numeric vector; An indicator variable for each resample
+#'   \item{BOOT_N}{Numeric vector; An indicator variable for each resample
 #'     iteration}
 #'}
 #'
@@ -92,23 +70,24 @@
 #'                seed_id = rds_data$S_ID,
 #'                seed = rds_data$SEED,
 #'                recruiter_id = rds_data$R_ID,
-#'                type = 'chain1',
-#'                resample.n = 100)
+#'                type = 'chain',
+#'                boot_n = 100)
 #' out
 #' }
 #' @export
+
 
 RDSboot <- function(respondent_id,
                     seed_id,
                     seed,
                     recruiter_id,
                     type,
-                    resample.n) {
+                    boot_n) {
   data.boot <- as.data.frame(cbind(respondent_id, seed_id, seed,
                                    recruiter_id))
-  results_bootstrap_RDS <- vector(mode = "list", resample.n)
-  if (type == "chain1") {
-    chain1 <- function(data.boot) {
+  results_bootstrap_RDS <- vector(mode = "list", boot_n)
+  if (type == "chain") {
+    chain <- function(data.boot) {
       empty.list <- list()
       df <- data.boot[which(data.boot$seed == 1), ]
       seed_id <- sample(df$respondent_id, nrow(df), replace = T)
@@ -119,8 +98,8 @@ RDSboot <- function(respondent_id,
       data.df <- do.call(rbind, empty.list)
       return(data.df)
     }
-    for (i in seq_len(resample.n)) {
-      results_bootstrap_RDS[[i]] <- chain1(data.boot)
+    for (i in seq_len(boot_n)) {
+      results_bootstrap_RDS[[i]] <- chain(data.boot)
     }
   }
   else if (type == "chain2") {
@@ -142,12 +121,12 @@ RDSboot <- function(respondent_id,
       }
       return(data_df)
     }
-    for (i in seq_len(resample.n)) {
+    for (i in seq_len(boot_n)) {
       results_bootstrap_RDS[[i]] <- chain2(data.boot)
     }
   }
-  else if (type == "tree_uni1") {
-    tree_uni1 <- function(data.boot) {
+  else if (type == "tree_uni") {
+    tree_uni <- function(data.boot) {
       all_seeds <- data.boot[which(data.boot$seed == 1),
       ]
       seed_ids <- sample(all_seeds$respondent_id, size = nrow(all_seeds),
@@ -205,8 +184,8 @@ RDSboot <- function(respondent_id,
       results <- rbind(seed_id, full_recruitment_data)
       return(results)
     }
-    for (i in seq_len(resample.n)) {
-      results_bootstrap_RDS[[i]] <- tree_uni1(data.boot)
+    for (i in seq_len(boot_n)) {
+      results_bootstrap_RDS[[i]] <- tree_uni(data.boot)
     }
   }
   else if (type == "tree_uni2") {
@@ -265,12 +244,12 @@ RDSboot <- function(respondent_id,
 
       return(results)
     }
-    for (i in seq_len(resample.n)) {
+    for (i in seq_len(boot_n)) {
       results_bootstrap_RDS[[i]] <- tree_uni2(data.boot)
     }
   }
-  else if (type == "tree_bi1") {
-    tree_bi1 <- function(data.boot) {
+  else if (type == "tree_bi") {
+    tree_bi <- function(data.boot) {
       # Step 1. Select first nodes, 10 by default, but can be a different number
       seeds_df <- data.boot[data.boot$seed == 1, ]
       starting_ids <- sample(data.boot$respondent_id, nrow(seeds_df), replace = TRUE)
@@ -330,8 +309,8 @@ RDSboot <- function(respondent_id,
       return(results)
     }
 
-    for (i in seq_len(resample.n)) {
-      results_bootstrap_RDS[[i]] <- tree_bi1(data.boot)
+    for (i in seq_len(boot_n)) {
+      results_bootstrap_RDS[[i]] <- tree_bi(data.boot)
     }
   }
   else if (type == "tree_bi2") {
@@ -393,7 +372,7 @@ RDSboot <- function(respondent_id,
       results <- merge(chains_df, data.boot, by = "respondent_id")
       return(results)
     }
-    for (i in seq_len(resample.n)) {
+    for (i in seq_len(boot_n)) {
       results_bootstrap_RDS[[i]] <- tree_bi2(data.boot)
     }
   }
@@ -401,10 +380,10 @@ RDSboot <- function(respondent_id,
     warning("Specifcy one of six boostrap types")
   }
   results_bootstrap_RDS <- lapply(seq(results_bootstrap_RDS),
-                                  function(x) `[[<-`(results_bootstrap_RDS[[x]], paste0("RESAMPLE.N"),
+                                  function(x) `[[<-`(results_bootstrap_RDS[[x]], paste0("BOOT_N"),
                                                      value = x))
   results_bootstrap_RDS <- lapply(results_bootstrap_RDS, function(df) {
-    data.frame(ID = df$respondent_id, RESAMPLE.N = df$RESAMPLE.N)
+    data.frame(ID = df$respondent_id, BOOT_N = df$BOOT_N)
   })
   results_bootstrap_RDS <- do.call(rbind, results_bootstrap_RDS)
   return(results_bootstrap_RDS)

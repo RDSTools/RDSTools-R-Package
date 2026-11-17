@@ -1,8 +1,9 @@
 #' @export
 #'
 print.RDStable.out <- function(x, ...) {
-  resample_methods <- c("chain1", "chain2", "tree_uni1",
-                        "tree_uni2", "tree_bi1", "tree_bi2")
+  # resample_methods <- c("chain1", "chain2", "tree_uni1",
+  #                       "tree_uni2", "tree_bi1", "tree_bi2")
+  resample_methods <- c("chain", "tree_uni", "tree_bi")
 
   # Extract from reorganized structure
   results <- x$results
@@ -172,9 +173,9 @@ print.RDStable.out <- function(x, ...) {
     cat(strrep('-', table_width), "\n")
   }
 
-  cat("n_Data:", n_original, "\n")
+  cat("Data_n:", n_original, "\n")
   if(std_error_method == 'naive') {
-    cat("n_Analysis:", n_analysis, "\n")
+    cat("Analysis_n:", n_analysis, "\n")
   }
   cat("Weight:", weight.info, "\n")
   cat("SE Method:", std_error_method, "\n")
@@ -185,8 +186,8 @@ print.RDStable.out <- function(x, ...) {
     cat("\n")
     cat('- Resample Summary -')
     cat("\n")
-    cat("n_Iteration:", n_iterations, "\n")
-    cat(sprintf("%-12s\t%-7s\t%-4s\n", "n_Resample", "Mean", "SD"))
+    cat("Iteration_n:", n_iterations, "\n")
+    cat(sprintf("%-12s\t%-7s\t%-4s\n", "Resample_n", "Mean", "SD"))
     cat(sprintf("%-12s\t%-7.1f\t%-7.2f\n", "", resample_summary[6,2], resample_summary[7,2]))
     cat(sprintf("%16s%-4s\t%-4s\t%-4s\t%-4s\t%-4s\n", "", "Min", "1Q", "Med", "3Q", "Max"))
     cat(sprintf("%16s%-4.0f\t%-4.0f\t%-4.0f\t%-4.0f\t%-4.0f\n",

@@ -1,4 +1,4 @@
-#' Calculating the accumulated sample size distribution by each wave.
+#' Calculating the accumulated sample size distribution by each wave for respondent driven sampling.
 #'
 #'@usage
 #'  RDSsize(
@@ -10,23 +10,23 @@
 #'     tol = 0.025
 #'     )
 #'
-#' @param s scalar; Number of seeds to initiate the sampling process.
-#' @param c scalar; Number of coupons issued to each participant.
-#' @param maxWave scalar; Planned field period scaled by wave, which does not include the initial round of recruiting seeds.
-#' @param rr scalar or vector; a (constant) recruitment rate or a vector of length \emph{maxWave}, listing varying recruitment rates at each wave.
-#' The recruitment rate represents the average coupon use rate. For example, if \emph{rr} is a vector,
-#' the \emph{w}th element is the ratio of the number of successful recruits brought into the study at wave \emph{w} by their recruiters (participants from wave \emph{w-1})
-#' to the total number of coupons issued to those recruiters, where \emph{w} ranges from 1 to \emph{maxWave}. Seeds are counted as participants at Wave 0.
+#' @param s scalar; Number of seeds to initiate the RDS sampling process.
+#' @param c scalar; Number of recruitment coupons issued to each participant.
+#' @param maxWave scalar; Planned field period scaled by recruitment wave, which does not include the initial round of recruiting seeds.
+#' @param rr scalar or vector; a (constant) recruitment rate or a vector of length \emph{maxWave} that lists varying recruitment rates at each wave.
+#'  The recruitment rate represents the average coupon redemption rate. For example, if \emph{rr} is a vector,
+#'  the \emph{w}th element is the ratio of the number of successful recruits brought into the study at wave \emph{w} by their recruiters (participants from wave \emph{w-1})
+#'  to the total number of coupons issued to those recruiters, where \emph{w} ranges from 1 to \emph{maxWave}. Seeds are counted as participants at Wave 0.
 #' @param bruteMC logical; If TRUE then use a brute force Monte Carlo approach to obtain empirical data and estimate sample size distribution;
-#' If FALSE then compute the theoretical results of sample size distribution using an approximation algorithm.
+#'  If FALSE then compute the theoretical results of sample size distribution using an approximation algorithm.
 #' @param tol scalar; Accuracy loss limit control, which is set up for the approximation algorithm when \emph{bruteMC}=FALSE, with default of 0.025.
-#' This parameter determines the acceptable level of accuracy loss in the approximate computation of the sample size distribution.
+#'  This parameter determines the acceptable level of accuracy loss in the approximate computation of the sample size distribution.
 #'
 #' @return List consisting of the following elements:
 #' \describe{
 #'\item{Pr_Extinction_list}{vector; a vector of extinction probabilities, i.e., probability of not recruiting any new participants at each wave.}
 #'\item{Pr_Size_by_Wave_w}{list; probability mass function and complementary cumulative distribution function of
-#'attaining a certain sample size (including seeds) by each wave, w=1,...,maxWave. The round of seed collection is counted as wave 0.}
+#'  attaining a certain sample size (including seeds) by each wave, w=1,...,maxWave. The round of seed collection is counted as wave 0.}
 #'}
 #'
 #' @useDynLib RDSsamplesize, .registration = TRUE
