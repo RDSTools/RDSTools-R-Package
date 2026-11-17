@@ -1,12 +1,12 @@
 ---
 title: "RDSTools-vignette"
-author: "SL, KN, SY"
+author: "Sunghee Lee, Kaidar Nurumov, Yibo Wang & Shengteng Yang"
 date: "2026-03-10"
-output: html_document
-vignette: >
-  %\VignetteIndexEntry{Your Vignette Title}
-  %\VignetteEngine{knitr::rmarkdown}
-  %\VignetteEncoding{UTF-8} 
+output:
+  word_document: default
+  html_document: default
+vignette: "%\\VignetteIndexEntry{Your Vignette Title} %\\VignetteEngine{knitr::rmarkdown}
+  %\\VignetteEncoding{UTF-8} \n"
 ---
 
 ```{r setup, include=FALSE}
@@ -26,7 +26,7 @@ library(latex2exp)
 
 # Study Planning -- Seed Sizes, Sample Sizes {#study-planning}
 
-The `RDSsize` function can be used to calculate the accumulated sample size distribution by each wave in a respondent-driven sampling (RDS).
+The `RDSsize` function can be used to calculate the accumulated sample size distribution by each wave in a respondent-driven sampling (RDS) study.
 
 Example
 
@@ -179,7 +179,7 @@ round(nprobw(B, n=50), 3) # recruit 40 more individuals besides 10 seeds
 
 # Data Processing {#data-processing}
 
-The `RDSdata` function is used to process survey data, collected with RDS and prepare it for use with the package estimation and plotting functions. This function can extract the unique ID, redeemed coupon numbers, and issued coupon numbers from the original dataset. After preprocessing, the function returns a data frame with renamed columns (ID, R_CP, T_CP1-n, DEGREE_IMP) and generates several new variables. These include WAVE (recruitment round number, with seeds marked as 0), S_ID (corresponding seed identifier), R_ID (recruiter's ID), SEED (binary indicator for seed status), CP_ISSUED (number of coupons distributed), CP_USED (number of coupons used for recruitment), and DEGREE_IMP (degree values after imputation). The new columns provide information necessary for the estimation, resampling and plotting functions.
+The `RDSdata` function is used to process survey data, collected with RDS and prepare it for use with the package estimation and plotting functions. This function can extract the unique ID, redeemed coupon numbers, and issued coupon numbers from the original data. After preprocessing, the function returns a data frame with renamed columns (ID, R_CP, T_CP1-n) and several new variables. These include WAVE (recruitment round number, with seeds marked as 0), S_ID (corresponding seed identifier), R_ID (recruiter's ID), SEED (binary indicator for seed status), CP_ISSUED (number of coupons distributed), CP_USED (number of coupons used for recruitment), and DEGREE_IMP (degree values after imputation). The new columns provide information necessary for the estimation, resampling and plotting functions.
 
 For practice purposes, users can utilize RDSToolsToyData which is part of RDSTools and then preprocess it with the `RDSdata` as shown below.
 
@@ -282,7 +282,7 @@ print(df_sorted)
 
 # Estimation {#estimation}
 
-RDSTools has 3 estimation functions: (1) `RDSmean`, (2) `RDStable`, (3) `RDSlm`. Users can control the use of weights, selection of variance estimation (see Sampling Variance section below), as well as the number of resamples if one of the variance estimation resampling approaches is used. Note, before using the estimation functions, users need to make sure to preprocess data using `RDSdata`.
+RDSTools has 4 estimation functions: (1) `RDSmean`, (2) `RDStable`, (3) `RDSlm`, (4) `RDSglm`. Users can control the use of weights, selection of variance estimation (see Sampling Variance section below), as well as the number of bootstrap resamples if one of the variance estimation bootstrap approaches is used. Note, before using the estimation functions, users need to make sure to preprocess data using `RDSdata`.
 
 ```{r, echo = T}
 rds_data = RDSdata(data = RDSToolsToyData,
@@ -298,36 +298,37 @@ rds_data = RDSdata(data = RDSToolsToyData,
 
 ## a. Means {#means}
 
-The output from the `RDSmean` object contains point estimates point estimates, either means for continuous outcome variables or proportions for categorical outcome variables, along with standard errors and additional information about the analysis. In the examples below, `RDSmean` is used with continuous variable. This basic usage covers weighted and unweighted cases using naive variance estimation as shown in the example below.
+The output from the `RDSmean` object contains point estimates - either means for continuous outcome variables or proportions for categorical outcome variables - along with standard errors and additional information about the analysis. 
+In the examples below, `RDSmean` is used with a continuous variable. The basic usage covers weighted and unweighted cases using naive variance estimation as shown in the example below.
 
 ```{r, echo=T}
-RDSmean(x = Age, data = rds_data,  var.est = 'naive')
+RDSmean(x = Age, data = rds_data,  var_est = 'naive')
 ```
 
-In this example the first argument specifies the target variable followed by the data argument and `var.est` method. The output shows point estimate and associated standard errors, calculated using the delta method. Additional information about the analysis contains the number of observations in the data (`n_Data`), the number of observations used for the analysis (`n_Analysis`), whether the analysis is weighted or unweighted (`Weight`) and the variance estimation method (`SE Method`). In case of missing values in the outcome variable specify na.rm = T. By default the function assumes that the outcome variable does not have missing data. 
+In this example the first argument specifies the outcome variable followed by the data argument and `var_est` method. The output shows point estimate and associated standard errors, calculated using the delta method. Additional information about the analysis contains the number of observations in the data (`Data_n`), the number of observations used for the analysis (`Analysis_n`), whether the analysis is weighted or unweighted (`Weight`) and the variance estimation method (`SE Method`). In case of missing values in the outcome variable users can specify na_rm = T. By default the function assumes that the outcome variable does not have missing data. 
 For the weighted analysis, users need to specify weights in the `weight` argument. The example code below utilizes the imputed degree variable. 
 
 ```{r, echo=T}
-RDSmean(x = Age, data = rds_data, weight = 'DEGREE_IMP', na.rm = F) 
+RDSmean(x = Age, data = rds_data, weight = 'DEGREE_IMP', na_rm = F) 
 ```
 
-When using the resampling approaches for `var.est`, please specify the number of resamples with the (`resample.n`) argument. By default, 300 resamples are used when `resample.n` is not specified.
+When using the bootstrap approaches for `var_est`, please specify the number of bootstrap resamples with the (`boot_n`) argument. By default, 300 bootstrap resamples are used when `boot_n` is not specified.
 
 ```{r, echo=T}
 RDSmean(x = Age, data = rds_data,   
                weight = 'DEGREE_IMP', 
-               var.est = 'chain1',
-               resample.n = 1000)
+               var_est = 'chain',
+               boot_n = 1000)
 ```
 
-The last part of the output provides information on the number of resamples (`n_Iteration`) specified and the descriptive statistics for the sample sizes obtained in each iteration (`n_Resample`). In addition, the `RDSmean` incorporates RDS-II estimator and Salganik's bootstrap variance estimation method from the RDS package (Salganik, 2006; Volz & Heckathorn, 2008; Handcock et al., 2024). This approach can be implemented by specifying the `weight` argument and setting `var.est` = 'Salganik'.
+The last part of the output provides information on the number of bootstrap resamples (`Iteration_n`) specified and the descriptive statistics for the sample sizes obtained in each resample (`Resample_n`). In addition, the `RDSmean` incorporates RDS-II estimator and Salganik's bootstrap variance estimation method from the RDS package (Salganik, 2006; Volz & Heckathorn, 2008; Handcock et al., 2024). This approach can be implemented by specifying the `weight` argument and setting `var_est` = 'Salganik'.
 
 ```{r, echo = T}
-RDSmean(Age, data = rds_data, weight ="DEGREE_IMP", var.est = 'Salganik')
+RDSmean(Age, data = rds_data, weight ="DEGREE_IMP", var_est = 'Salganik')
 ```
 
 If the `weight` argument is not specified, then the point estimates are calculated using the arithmetic mean instead of the RDS-II estimator.
-Furthermore, the `RDSmean` function can be used in batch estimation. To perform the batch estimation, users need to  select the variables of interest and then use `RDSmean` to estimate mean and SEs across the selected variables.
+Furthermore, the `RDSmean` function can be used in batch estimation. To perform the batch estimation, users need to  select their variables of interest and then use `RDSmean` to estimate mean and standard errors across the selected variables.
 ```{r, echo=T}
 rds_data$Sex <- as.factor(rds_data$Sex)
 rds_data$Race <- as.factor(rds_data$Race)
@@ -342,7 +343,7 @@ RDSmean_chr <- function(v, data, ...) {
 
 tabs <- lapply(varlist, function(v) {
   out <- capture.output({
-    obj <- RDSmean_chr(v, data = rds_data, na.rm=T) # change the function arguments here 
+    obj <- RDSmean_chr(v, data = rds_data, na_rm=T) # change the function arguments here 
   }, type = "output")
   out <- obj
   
@@ -361,24 +362,25 @@ out
 
 ## b. Tables {#tables}
 
-The package enables users to estimate one-way and two-way tables, using either naive or resampling approaches to calculate the standard errors of proportions. For a one-way table, users should specify a factor variable using the `x` argument and provide the dataset. Other arguments are optional. The basic output includes the estimated proportions, their associated standard errors, and additional information about the analysis.
+The RDSTools package enables users to estimate one-way and two-way tables, using either naive or bootstrap resampling approaches to calculate the standard errors of proportions. For a one-way table, users should specify a factor variable using the `x` argument and provide the dataset. If the `data` argument is not provided, the function will not recognize the user's data, since by default the second argument is reserved for the variable `y`. Other arguments are optional. 
+The basic output includes the estimated proportions, their associated standard errors, and additional information about the analysis.
 
 ```{r, echo=T}
 rds_data$Sex = as.factor(rds_data$Sex) # make sure to convert to factor variable
 RDStable(x = Sex, data = rds_data)
 ```
 
-As in `RDSmean` resampling methods can be specified in the `var.est` argument. Expanded output includes descriptive statistics for the sample sizes obtained in each iteration.
+As in `RDSmean` bootstrap methods can be specified in the `var_est` argument. Expanded output includes descriptive statistics for the resample sizes obtained in each iteration.
 
 ```{r, echo=T}
-RDStable(x = Sex, data = rds_data, var.est = 'chain1', resample.n=100)
+RDStable(x = Sex, data = rds_data, var_est = 'chain', boot_n=100)
 ```
 
 For two-way tables, users should specify an additional factor variable using argument `y`. Furthermore, proportions can be calculated based on row totals (`margins = 1`), column totals (`margins = 2`), or cell totals (`margins = 3`).
 
 ```{r, echo=T}
 rds_data$Race = as.factor(rds_data$Race)
-RDStable(x = Sex, y = Race, data = rds_data, var.est = 'chain1', resample.n=100, margins = 1) # row totals
+RDStable(x = Sex, y = Race, data = rds_data, var_est = 'chain', boot_n=100, margins = 1) # row totals
 ```
 
 In addition to the information similar to the one way table, the output contains n totals based on the specified margins. For batch estimation `RDStable` can be used with the following code. 
@@ -410,116 +412,97 @@ out # The results should be equal to the output from `RDSmean`.
 
 ## c. Linear Regression {#linear-regression}
 
-Users can specify linear regression models using the `RDSlm` function. The required arguments are `data` and `formula`. Optional arguments include `weight`, `var.est`, and `resample.n`. When a continuous variable is used as the dependent variable, the function automatically fits a linear model. Note that only frequency weights are supported.
+Users can specify linear regression models using `RDSlm` or `RDSglm` functions. The required arguments are `data` and `formula`. In the formula argument, users should use specify dependent variable as numeric. Optional arguments include `weight`, `var_est`, `boot_n` and `residual_boot`. When one or more categorical variables specified in the model have a high proportion of missing values, some categories may not appear in a bootstrap resample because the RDS bootstrap methods use sampling with replacement. In this case, users can specify `residual_boot = TRUE`, which fits the regression models using the residual bootstrap approach (see Davidson & Hinkley, 1997). If users use weights, then the `RDSlm` and `RDSglm` functions by default rescale weights such that the sum of the weights equal the sample size. This is necessary for numerical stability in particular for the weighted logistic regression analysis. If weights are used in combination with the naive variance estimation approach, the standard errors of the regression coefficients are calculated using the sandwich estimator (HC0). If `var_est` is set with one of the bootstrap resamling approaches, then the standard errors of the regression coefficients will be calculated using resampled point estimates. Below is the use of `RDSlm` function using bootstrap chain method of variance estimation approaches along with the residual bootstrap. 
 
 ```{r, echo=T}
-RDSlm(data = rds_data, 
+out <- RDSlm(data = rds_data, 
                      formula = Age~Sex, 
-                     weight = 'inverse_weight',
-                     var.est = 'chain1',
-                     resample.n = 1000)
+                     weight = 'DEGREE_IMP',
+                     var_est = 'chain',
+                     boot_n = 1000,
+                     residual_boot = T,
+                     scale_weight = F)
+summary(out)
 ```
 
-The function output closely resembles that of the standard `lm` function. However, coefficient standard errors, residual standard errors, degrees of freedom, $R^2$ values, and the F-statistic are reported as averages across the resamples whereas t_values, coefficient p_values and F p_values are calculated from the information given in the output. Additional output is similar to that generated by `RDSmean` and `RDStable`.
+The function output closely resembles that of the standard `lm` function. However, coefficient standard errors, residual standard errors, degrees of freedom, $R^2$ values, and the F-statistic are reported as averages across the bootstrap resamples whereas t_values, coefficient p_values and F p_values are calculated from the information given in the output. Additional output is similar to that generated by `RDSmean` and `RDStable`.
 
 ## d. Logistic Regression {#logistic-regression}
 
-If users supply a factor variable with 2 levels as the dependent variable, then `RDSlm` will automatically fit a logistic regression model using the link logit function. All other arguments remain the same as those used in the linear model.
+For `RDSlm` users need to specify binary or factor dependent variable. Note that `RDSglm` does not support categorical dependent variable.  All other arguments remain the same as those used in the linear model.
 
 ```{r, echo=T}
 options(warn = -1) # to supress warnings
-RDSlm(data = rds_data, 
+out <- RDSglm(data = rds_data, 
                      formula = Sex~Age, 
-                     weight = 'inverse_weight', 
-                     var.est = 'chain1', 
-                     resample.n = 100)
-
+                     weight = 'DEGREE_IMP', 
+                     var_est = 'chain', 
+                     boot_n = 100,
+                     residual_boot = F,
+                     scale_weight = T)
+summary(out)
 ```
 
-All statistics, except for the z-values and coefficient p-values, are reported as averages across the resamples. The z-values and coefficient p-values are calculated using information from the output 
+All statistics, except for the z-values and coefficient p-values, are reported as averages across the bootstrap resamples. The z-values and coefficient p-values are calculated using information from the output.
+```{r, echo=T}
+rds_data_miss <- rds_data
+rds_data_miss$Sex[1:100] <- NA 
+options(warn = -1) # to supress warnings
+out <- RDSglm(data = rds_data_miss, 
+                     formula = Sex~Age, 
+                     weight = 'DEGREE_IMP', 
+                     var_est = 'chain', 
+                     boot_n = 100,
+                     residual_boot = T,
+                     scale_weight = T)
+summary(out)
+```
 
 # Sampling Variance {#sampling-variance}
 
-Although resampling is incorporated into the estimation functions, users who wish to perform resampling separately can use the `RDSboot` function. After preprocessing, ensure the data includes at least four required variables: `seed_id` (character), `seed` indicator (numeric, binary), `respondent_id` (character), and `recruiter_id` (character). These arguments are essential for the function to run properly. Note that resampling of seeds and recruits conducted with replacement, so the resulting data frame will contain duplicate respondent IDs.
+Although resampling is incorporated into the estimation functions, users who wish to perform bootstrap resamling separately can use the `RDSboot` function. After preprocessing, ensure the data includes at least four required variables: `seed_id` (character), `seed` indicator (numeric, binary), `respondent_id` (character), and `recruiter_id` (character). These arguments are essential for the function to run properly. Note that resampling of seeds and recruits conducted with replacement, so the resulting data frame will contain duplicate respondent IDs.
 
 ```{r, echo=T}
 #function(respondent_id, seed_id,
 #                     recruiter_id, seed,
-#                     type, resample.n, data.cov)
+#                     type, boot_n, data.cov)
 ```
 
-Overall, when using the `RDSboot` function, users have the option to select one of six resampling methods: (1) `tree_uni1`, (2) `tree_uni2`, (3) `tree_bi1`, (4) `tree_bi2`, (5) `chain1`, (6) `chain2`, The `resample.n` argument controls the number of resampling iterations to be performed. When used on its own, the function returns only the resampled IDs (ID) along with the sequential iteration number for each resample (RESAMPLE.N).
+Overall, when using the `RDSboot` function, users have the option to select one of three bootstrap methods: (1) `tree_uni`, (2) `tree_bi`, (3) `chain`. The `boot_n` argument controls the number of bootstrap resamples to be selected. When used on its own, the function returns only the resampled IDs (ID) along with the sequential number for each bootstrap resample (BOOT_N).
 
-In all resampling methods, versions 1 and 2 differ as version 1 sets the number of seeds in a given resample to be consistent with the number of seeds in the original sample ($s$), while version 2 sets the sample size of a given resample ($n_r$) to be equal to or greater than the original sample ($n_s$).
-
-In the `tree_uni1` method, $s$ seeds are selected using Simple Random Sampling with Replacement (SRSWR) from all seeds. For each selected seed, this method (A) checks its recruit counts, (B) selects SRSWR of the recruits counts from all recruits identified in (A), and (C) for each sampled recruit, this method repeats Steps A and B. (D) Steps A, B, and C continue until reaching the last wave of each chain. An example code is given below.
+In the `tree_uni` method, $s$ seeds are selected using Simple Random Sampling with Replacement (SRSWR) from all seeds. For each selected seed, this method (A) checks its recruit counts, (B) selects SRSWR of the recruits counts from all recruits identified in Step A, and (C) this method repeats Steps A and B for each sampled recruit in Step B. (D) Steps A, B, and C continue until reaching the last wave of each chain.
 
 ```{r, echo=T}
- res_uni1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+ res_uni <- RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
                     recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                    type='tree_uni1', resample.n=1)
- res_uni1 = merge(res_uni1, rds_data, by = 'ID')
- table(res_uni1$SEED)
+                    type='tree_uni', boot_n=1)
+ res_uni <- merge(res_uni, rds_data, by = 'ID')
+ table(res_uni$SEED)
 ```
 
-For `tree_uni1` since all seeds are selected with replacement, the resulting number of seeds will be equal to the number of seeds from the original data, but the number of recruits will vary. To check the resulting number of seeds one can set `resample.n = 1`, run the function and merge the results with the rds_data. The output should contain at least 10 seeds.
+For `tree_uni` since all seeds are selected with replacement, the resulting number of seeds will be equal to the number of seeds from the original data, but the number of recruits will vary. To check the resulting number of seeds one can set `boot_n = 1`, run the function and merge the results with rds_data. The output should contain at least 10 seeds.
 
-In `tree_uni2`, instead of selecting $s$ seeds, the algorithm selects one seed, performs Steps B and C for the selected seed. It compares the size of the resample ($n_r$) and the original sample ($n_s$), and, if $n_r < n_s$, it continues the resampling process by drawing 1 seed, performs Steps B and C and checks $n_r$ against $n_s$. If $n_r < n_s$, the process continues until the sample size of a given resample ($n_r$) is at least equal to the original sample size ($n_s$), i.e., $n_r \ge n_s$.
-
-```{r, echo=T}
- res_uni2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
-                    recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                    type='tree_uni2', resample.n=1)
- res_uni2 = merge(res_uni2, rds_data, by = 'ID')
- table(res_uni2$SEED)
-```
-
-For each iteration, the resulting data frame will have at least 251 observations, but the number of seeds can be more or less than 10.
-
-`tree_bi1` selects $s$ nodes using SRSWR from anywhere in all recruitment chains as seeds. For each selected node, it (A) checks its connected nodes (i.e., both recruiters and recruits) and their count, (B) from all connected nodes identified in (A), performs SRSWR of the same node count. (C) For each selected node in (B), the method repeats steps A and B, but does not resample already resampled nodes. (D) Steps A, B, and C are repeated until reaching the end point of each chain.
+`tree_bi` selects $s$ nodes using SRSWR from anywhere in all recruitment chains as seeds. For each selected node, it (A) checks its connected nodes (i.e., both recruiters and recruits) and their count, (B) selects SRSWR of the same node count from all connected nodes identified in Step A, and (C) the method repeats steps A and B for each selected node in Step B, but does not resample already resampled nodes. (D) Steps A, B, and C are repeated until reaching the end point of each chain (i.e., either the seed or the recruits of the last wave).
 
 ```{r, echo=T}
- results_bi1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+ results_bi <- RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
                        recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                       type='tree_bi1', resample.n=1)
- results_bi1 = merge(results_bi1, rds_data, by = 'ID')
- table(results_bi1$SEED)
+                       type='tree_bi', boot_n=1)
+ results_bi <- merge(results_bi, rds_data, by = 'ID')
+ table(results_bi$SEED)
 ```
 
-In `tree_bi2`, instead of $s$ nodes, the algorithm selects 1 node using SRSWR from anywhere in all recruitment chains and repeats Steps B, C, and D until $n_r \ge n_s$.
+`chain` selects $s$ seeds using SRSWR from all seeds in the original sample, and then retains all nodes in the chains created by each of the resampled seeds.
 
 ```{r, echo=T}
- results_bi2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
-                       recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                       type='tree_bi2', resample.n=1)
- results_bi2 = merge(results_bi2, rds_data, by = 'ID')
- table(results_bi2$SEED)
-```
-
-For every iteration `tree_bi2` should output at least 251 observations.
-
-`chain1` selects $s$ seeds using SRSWR from all seeds in the original sample and then, with all nodes in the chains created by each of the resampled seeds are retained.
-
-```{r, echo=T}
- res_chain1 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
+ res_chain <- RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
                       recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                      type='chain1', resample.n=1)
- res_chain1 = merge(res_chain1, rds_data, by = 'ID')
- table(res_chain1$SEED)
+                      type='chain', boot_n=1)
+ res_chain <- merge(res_chain, rds_data, by = 'ID')
+ table(res_chain$SEED)
 ```
+The resulting data should have 10 seeds and a varying number of recruits.
 
-As in `tree_uni1` the resulting data should have 10 seeds and a varying number of recruits.
-
-With `chain2`, 1 seed is sampled using SRSWR from all seeds in the original sample, and, with all nodes from the chain created by this seed are retained. It then compares $n_r$ against $n_s$, and, if $n_r < n_s$, continues the resampling process by drawing 1 seed and its chains one by one until $n_r \ge n_s$.
-
-```{r, echo=T}
- ############################################# chain boostrap 2
- res_chain2 = RDSboot(respondent_id = rds_data$ID, seed_id = rds_data$S_ID,
-                      recruiter_id = rds_data$R_ID, seed = rds_data$SEED,
-                      type='chain2', resample.n=1)
- res_chain2 = merge(res_chain2, rds_data, by = 'ID')
- table(res_chain2$SEED)
-```
 
 # Visualization
 
@@ -527,7 +510,7 @@ The `RDSTools` package supports visualization of respondents’ networks and the
 
 ## a. Recruitment Networks {#recruitment-networks}
 
-The `RDSnetgraph` function requires two main inputs: a preprocessed data frame and a character or factor variable. The specified variable determines the coloring of nodes (`color` argument) in the plot, allowing for visual differentiation among different groups in the data. Additionally, users can customize the plot by specifying a title and arguments that control the size of nodes, edges, as well as the legend text and symbols (group names). Note that the function currently supports only variables with fewer than four categories.
+When the goal is to generate recruitment chains by group, the `RDSnetgraph` function needs two main inputs: a preprocessed data frame and a character or factor variable. The specified variable determines the coloring of nodes (`color` argument) in the plot, allowing for visual differentiation among different groups in the data. Users can customize the plot by specifying a title and arguments that control the size of nodes, edges, as well as the legend text and symbols (group names). Note that the function currently supports only variables with fewer than four categories.
 
 ```{r, echo =T, fig.width=5, fig.height=4.5}
 RDSnetgraph(rds_data, Sex, title = 'Recruitment Chain by Sex',
@@ -539,6 +522,22 @@ RDSnetgraph(rds_data, Sex, title = 'Recruitment Chain by Sex',
   color = c('red', 'blue')) # controls the group colors
 ```
 
+In addition, if the grouping argument is not specified, `RDSnetgraph` will output the overall recruitment chain.
+```{r, echo =T, fig.width=5, fig.height=4.5}
+RDSnetgraph(rds_data, 
+  title = 'Overall Recruitment chain',
+  vertex_size_seed = 12,
+  vertex_size = 8,
+  edge_width = 3,
+  legend_cex = 1.6,
+  legend_pt_cex = 2.5,
+  
+  # change to different colors (by default everything is set to black)
+  vertex.color = "black", 
+  edge.color = "black",
+ vertex.frame.color = "black") 
+```
+
 ## b. Mapping {#mapping}
 
 When longitude and latitude information is available, users can plot the geographic distribution of recruitment either overall or by specific waves. The `RDSmap` function allows users to explicitly control which recruitment waves (`wave`) are displayed (using a vector), by default all waves are shown. In addition, users can add the legend and define its title. In addition users can customize visual features such as marker size, color, and connection lines.
@@ -547,14 +546,14 @@ When longitude and latitude information is available, users can plot the geograp
 #rds_data_subset = rds_data[which(rds_data$S_ID == 8),] # seed 8 is selected
 #
 #p_wave0 = RDSmap(rds_data2, Latitude, Longitude,
-#              wave = c(0),  seed_color = "red", seed_radius = 3,
-#              recruit_color = "darkred", recruit_radius = 3, line_color = "black",
+#              wave = c(0),  seed_color = "navy", seed_radius = 3,
+#              recruit_color = "darkorange", recruit_radius = 3, line_color = "black",
 #              line_weight = 1, line_type = '5,6', legend = TRUE,
 #              legend_title = "Seed Only") 
 
 #p_wave0_13 = RDSmap(rds_data2, Latitude, Longitude,
-#              wave = c(0:13),  seed_color = "red", seed_radius = 3,
-#              recruit_color = "darkred", recruit_radius = 3, line_color = "black",
+#              wave = c(0:13),  seed_color = "navy", seed_radius = 3,
+#              recruit_color = "darkorange", recruit_radius = 3, line_color = "black",
 #              line_weight = 1, line_type = '5,6', legend = TRUE,
 #              legend_title = "Seed and Recruits") 
 ```
@@ -565,6 +564,7 @@ knitr::include_graphics("RDSmap picture.png")
 
 
 # References
+Davison, A. C., & Hinkley, D. V. (1997). *Bootstrap methods and their application*. Cambridge University Press.
 
 Handcock, M. S., Fellows, I. E., & Gile, K. J. (2024). *RDS: Respondent-Driven Sampling* (R package version 0.9-9). https://CRAN.R-project.org/package=RDS
 
