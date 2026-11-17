@@ -9,10 +9,10 @@ License: GPL-3
 URL: https://github.com/yourusername/RDSTools
 BugReports: https://github.com/yourusername/RDSTools/issues
 Depends: R (>= 4.1.0), leaflet, igraph, RColorBrewer, gridGraphics,
-        Rcpp, htmltools, htmlwidgets, RDS
+        Rcpp, htmltools, htmlwidgets, RDS, sandwich
 Imports: leaflet (>= 2.0.0), igraph (>= 1.2.0), RColorBrewer,
         gridGraphics, Rcpp (>= 1.0.0), htmltools, htmlwidgets, RDS,
-        magrittr
+        magrittr, sandwich
 Suggests: htmltools, htmlwidgets, testthat (>= 3.0.0), knitr, rmarkdown
 LinkingTo: Rcpp
 Encoding: UTF-8
@@ -21,4 +21,4 @@ Roxygen: list(markdown = TRUE)
 RoxygenNote: 7.3.3
 NeedsCompilation: yes
 VignetteBuilder: knitr
-Packaged: 2026-08-02 16:01:00 UTC; kai_kasados
+Packaged: 2026-11-06 01:27:30 UTC; kai_kasados
